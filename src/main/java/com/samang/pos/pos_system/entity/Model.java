@@ -20,6 +20,6 @@ public class Model {
     private String name;
 
     @ManyToOne
-    @JoinColumn(name = "brand_id")
+    @JoinColumn(name = "brandId")
     private Brand brand;
 }

@@ -12,12 +12,11 @@ import com.samang.pos.pos_system.entity.Brand;
 public interface BrandMapper {
     BrandMapper INSTANCE = Mappers.getMapper(BrandMapper.class);
 
-    @Mapping(target = "vs", source = "version")
     BrandDTO toBrandDTO(Brand brand);
 
-    @Mapping(target = "version", source = "vs")
+    @Mapping(target = "version", ignore = true)
     Brand toBrand(BrandDTO dto);
 
-    @Mapping(target = "version", source = "vs")
+    @Mapping(target = "version", ignore = true)
     void updateBrandFromDTO(BrandDTO dto, @MappingTarget Brand brand);
 }

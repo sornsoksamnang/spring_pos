@@ -1,19 +1,20 @@
 package com.samang.pos.pos_system.controller;
 
-import java.util.List;
 import java.util.Map;
 
+import com.samang.pos.pos_system.dto.PageDTO;
+import com.samang.pos.pos_system.entity.Brand;
 import org.springframework.beans.factory.annotation.Autowired;
-import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.samang.pos.pos_system.dto.BrandDTO;
-import com.samang.pos.pos_system.entity.Brand;
 import com.samang.pos.pos_system.mapper.BrandMapper;
 import com.samang.pos.pos_system.service.BrandService;
 
 
+@CrossOrigin(origins = "http://localhost:4200")
 @RestController
 @RequestMapping("brands")
 public class BrandController {
@@ -39,12 +40,10 @@ public class BrandController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getByName(@RequestParam Map<String, String> params){
-        List<BrandDTO> list = brandService.getBrands(params)
-                .stream()
-                .map(brand -> BrandMapper.INSTANCE.toBrandDTO(brand))
-                .collect(Collectors.toList());
-
-        return ResponseEntity.ok(list);
+    public ResponseEntity<?> getByName(@RequestParam Map<String, String> params) {
+        Page<BrandDTO> page = brandService.getBrands(params)
+                .map(BrandMapper.INSTANCE::toBrandDTO);
+        PageDTO pageDTO = new PageDTO(page);
+        return ResponseEntity.ok(pageDTO);
     }
 }
