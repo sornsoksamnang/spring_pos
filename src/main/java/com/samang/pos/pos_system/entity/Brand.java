@@ -14,9 +14,9 @@ import lombok.Data;
 public class Brand {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "brandId")
-    private Integer id;
-    @Column(name = "brandName")
+    @Column(name = "brand_id")
+    private Long id;
+
+    @Column(name = "brand_name")
     private String name;
-    private int version;
 }

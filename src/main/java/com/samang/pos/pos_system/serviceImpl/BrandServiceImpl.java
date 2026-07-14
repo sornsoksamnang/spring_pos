@@ -30,14 +30,14 @@ public class BrandServiceImpl implements BrandService {
     }
 
     @Override
-    public Brand getBrandById(Integer id) {
+    public Brand getBrandById(Long id) {
         return brandRepository.findById(id)
             //.orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Brand not found with id: " + id));
             .orElseThrow(() -> new ResponeNotFoundException("Brand", id));
     }
 
     @Override
-    public Brand updateBrand (Integer id , Brand brandUpdate){
+    public Brand updateBrand (Long id , Brand brandUpdate){
         Brand brand = getBrandById(id);
         brand.setName(brandUpdate.getName());
         return brandRepository.save(brand);
@@ -50,7 +50,7 @@ public class BrandServiceImpl implements BrandService {
             brandFilter.setName(params.get("name"));
         }
         if (params.containsKey("id")) {
-            brandFilter.setId(Integer.parseInt(params.get("id")));
+            brandFilter.setId(Long.parseLong(params.get("id")));
         }
         BrandSpec brandSpec = new BrandSpec(brandFilter);
 

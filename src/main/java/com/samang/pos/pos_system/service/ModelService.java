@@ -6,5 +6,6 @@ import java.util.List;
 
 public interface ModelService {
     Model save(Model model);
-    List<Model> getByBrand(Integer brandIb);
+    List<Model> getByBrand(Long brandIb);
+    Model getModelById(Long id);
 }

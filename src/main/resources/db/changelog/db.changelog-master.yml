@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - include:
+      file: 001_init_database_schema.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 002_insert_brands.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 004_widen_id_columns_and_add_product_tables.yml
+      relativeToChangelogFile: true

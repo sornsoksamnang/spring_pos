@@ -6,6 +6,6 @@ import lombok.Data;
 @Data
 public class BrandDTO {
     @Schema(accessMode = Schema.AccessMode.READ_ONLY)
-    private Integer id;
+    private Long id;
     private String name;
 }

@@ -67,12 +67,12 @@ public class BrandServiceTest {
         //given
         Brand brand = new Brand();
         brand.setName("Apple");
-        brand.setId(1);
+        brand.setId(1L);
         //when
-        when(brandRepository.findById(1)).thenReturn(Optional.of(brand));
-        Brand brandById = brandService.getBrandById(1);
+        when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
+        Brand brandById = brandService.getBrandById(1L);
         //then
-        assertEquals(1, brandById.getId());
+        assertEquals(1L, brandById.getId());
         assertEquals("Apple", brandById.getName());
     }
 
@@ -81,9 +81,9 @@ public class BrandServiceTest {
         //given
 
         //when
-        when(brandRepository.findById(2)).thenReturn(Optional.empty());
+        when(brandRepository.findById(2L)).thenReturn(Optional.empty());
         //brandService.getBrandById(2);
-        assertThatThrownBy(() -> brandService.getBrandById(2))
+        assertThatThrownBy(() -> brandService.getBrandById(2L))
                 .isInstanceOf(ResponeNotFoundException.class)
                 .hasMessage("Brand with id 2 not found");
 

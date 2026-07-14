@@ -1,0 +1,150 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004_widen_brand_and_model_ids_to_bigint
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE models DROP CONSTRAINT fk_model_brands;
+              ALTER TABLE brands ALTER COLUMN brand_id TYPE BIGINT;
+              ALTER TABLE models ALTER COLUMN id TYPE BIGINT;
+              ALTER TABLE models ALTER COLUMN brand_id TYPE BIGINT;
+              ALTER TABLE models ADD CONSTRAINT fk_model_brands FOREIGN KEY (brand_id) REFERENCES brands(brand_id);
+
+  - changeSet:
+      id: 005_create_colors_table
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: colors
+            columns:
+              - column:
+                  name: color_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: color_name
+                  type: VARCHAR(255)
+
+  - changeSet:
+      id: 006_create_products_table
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: products
+            columns:
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: product_name
+                  type: VARCHAR(255)
+              - column:
+                  name: available_unit
+                  type: INT
+              - column:
+                  name: image_path
+                  type: VARCHAR(255)
+              - column:
+                  name: model_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_products_model
+                    references: models(id)
+              - column:
+                  name: color_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_products_color
+                    references: colors(color_id)
+              - column:
+                  name: sale_price
+                  type: NUMERIC(38,2)
+
+  - changeSet:
+      id: 007_create_product_import_histories_table
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: product_import_histories
+            columns:
+              - column:
+                  name: product_import_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: date_import
+                  type: TIMESTAMP
+              - column:
+                  name: import_unit
+                  type: INT
+              - column:
+                  name: price_per_unit
+                  type: NUMERIC(38,2)
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_import_history_product
+                    references: products(product_id)
+
+  - changeSet:
+      id: 008_create_sales_table
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: sales
+            columns:
+              - column:
+                  name: sale_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: sold_date
+                  type: TIMESTAMP
+
+  - changeSet:
+      id: 009_create_sales_details_table
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: sales_details
+            columns:
+              - column:
+                  name: sale_detail_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: sale_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_sales_detail_sale
+                    references: sales(sale_id)
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_sales_detail_product
+                    references: products(product_id)
+              - column:
+                  name: amount_id
+                  type: NUMERIC(38,2)
+              - column:
+                  name: unit
+                  type: INT

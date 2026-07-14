@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002_insert_brands
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - loadData:
+            tableName: brands
+            columns:
+              - column:
+                  name: brand_id
+                  type: NUMERIC
+              - column:
+                  name: brand_name
+                  type: STRING
+            file: data/002_brands.csv
+  - changeSet:
+      id: 003_sync_brands_id_sequence
+      author: sornsoksamnang404@gmail.com
+      dbms: postgresql
+      changes:
+        - sql:
+            sql: SELECT setval(pg_get_serial_sequence('brands', 'brand_id'), (SELECT COALESCE(MAX(brand_id), 1) FROM brands));
+  - changeSet:
+      id: 003_sync_brands_id_sequence_h2
+      author: sornsoksamnang404@gmail.com
+      dbms: h2
+      changes:
+        - sql:
+            sql: ALTER TABLE brands ALTER COLUMN brand_id RESTART WITH 3;

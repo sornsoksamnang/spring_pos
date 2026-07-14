@@ -40,12 +40,12 @@ public class BrandController {
     }
 
     @GetMapping("{id}")
-    public ResponseEntity<?> getOnebrand(@PathVariable("id") Integer id) {
+    public ResponseEntity<?> getOnebrand(@PathVariable("id") Long id) {
         return ResponseEntity.ok(BrandMapper.INSTANCE.toBrandDTO(brandService.getBrandById(id)));
     }
 
     @PutMapping("{id}")
-    public ResponseEntity<?> updateBrand(@PathVariable("id") Integer id, @RequestBody BrandDTO brandDTO) {
+    public ResponseEntity<?> updateBrand(@PathVariable("id") Long id, @RequestBody BrandDTO brandDTO) {
         Brand updatedBrand = brandService.updateBrand(id, BrandMapper.INSTANCE.toBrand(brandDTO));
         return ResponseEntity.ok(BrandMapper.INSTANCE.toBrandDTO(updatedBrand));
     }
@@ -64,7 +64,7 @@ public class BrandController {
 
     //search model in brands
     @GetMapping("{id}/models")
-    public ResponseEntity<?> getModelByBrand(@PathVariable("id")Integer brandId){
+    public ResponseEntity<?> getModelByBrand(@PathVariable("id")Long brandId){
         List<Model> brands = modelService.getByBrand(brandId);
         List<ModelDTO> list = brands.stream()
                 .map(modelMapper::toModel)

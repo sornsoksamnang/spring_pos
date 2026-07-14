@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.serviceImpl;
 import com.samang.pos.pos_system.entity.Model;
+import com.samang.pos.pos_system.exception.ResponeNotFoundException;
 import com.samang.pos.pos_system.repository.ModelRepository;
 import com.samang.pos.pos_system.service.ModelService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,13 @@ public class ModelServiceImpl implements ModelService {
     }
 
     @Override
-    public List<Model> getByBrand(Integer brandId){
+    public List<Model> getByBrand(Long brandId){
         return modelRepository.findByBrandId(brandId);
+    }
+
+    @Override
+    public Model getModelById(Long id){
+        return modelRepository.findById(id)
+                .orElseThrow(() -> new ResponeNotFoundException("Model", id));
     }
 }

@@ -14,9 +14,7 @@ public interface BrandMapper {
 
     BrandDTO toBrandDTO(Brand brand);
 
-    @Mapping(target = "version", ignore = true)
     Brand toBrand(BrandDTO dto);
 
-    @Mapping(target = "version", ignore = true)
     void updateBrandFromDTO(BrandDTO dto, @MappingTarget Brand brand);
 }
