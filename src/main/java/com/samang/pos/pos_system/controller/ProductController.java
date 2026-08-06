@@ -1,12 +1,10 @@
 package com.samang.pos.pos_system.controller;
 
-import com.samang.pos.pos_system.dto.BrandDTO;
-import com.samang.pos.pos_system.dto.ModelDTO;
-import com.samang.pos.pos_system.dto.PageDTO;
-import com.samang.pos.pos_system.dto.ProductDTO;
+import com.samang.pos.pos_system.dto.*;
 import com.samang.pos.pos_system.entity.Brand;
 import com.samang.pos.pos_system.entity.Model;
 import com.samang.pos.pos_system.entity.Product;
+import com.samang.pos.pos_system.entity.ProductImportHistory;
 import com.samang.pos.pos_system.mapper.BrandMapper;
 import com.samang.pos.pos_system.mapper.ModelMapper;
 import com.samang.pos.pos_system.mapper.ProductMapper;
@@ -15,6 +13,7 @@ import com.samang.pos.pos_system.service.ModelService;
 import com.samang.pos.pos_system.service.ProductService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -40,4 +39,9 @@ public class ProductController {
         return ResponseEntity.ok(product);
     }
 
+    @PostMapping("importProducts")
+    public ResponseEntity<?> importProduct(@Valid @RequestBody ProductImportDTO productImportDTO){
+        ProductImportHistory productImportHistory = productService.importProduct(productImportDTO);
+        return ResponseEntity.ok(productImportHistory);
+    }
 }
