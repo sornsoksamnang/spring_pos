@@ -12,6 +12,8 @@ import com.samang.pos.pos_system.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+
 @RequiredArgsConstructor
 @Service
 public class ProductServiceImpl implements ProductService {
@@ -51,5 +53,17 @@ public class ProductServiceImpl implements ProductService {
         //save product history
         ProductImportHistory productImportHistory = productMapper.productImportHistory(productImportDTO, product);
         return productImportHistoryRepository.save(productImportHistory);
+    }
+
+    @Override
+    public void setSalePrice(Long productId, BigDecimal price) {
+        Product product = getById(productId);
+        product.setSalePrice(price);
+        productRepository.save(product);
+    }
+
+    @Override
+    public void validateStock(Long productId, Integer numberOfUnit) {
+
     }
 }

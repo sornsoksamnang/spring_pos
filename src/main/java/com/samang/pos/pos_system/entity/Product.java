@@ -1,6 +1,7 @@
 package com.samang.pos.pos_system.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -32,6 +33,8 @@ public class Product {
     @JoinColumn(name = "color_id")
     private Color color;
 
+    //set sale price
+    @DecimalMin(value = "0.001", message = "Price must be greater then 0")
     @Column(name = "sale_price")
     private BigDecimal salePrice;
 }

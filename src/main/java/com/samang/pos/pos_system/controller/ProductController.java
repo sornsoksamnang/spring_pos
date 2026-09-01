@@ -44,4 +44,10 @@ public class ProductController {
         ProductImportHistory productImportHistory = productService.importProduct(productImportDTO);
         return ResponseEntity.ok(productImportHistory);
     }
+
+    @PostMapping("{productId}/setSalePrice")
+    public ResponseEntity<?> setSalePrice(@PathVariable("productId") Long productId,@RequestBody PriceDTO priceDTO){
+        productService.setSalePrice(productId,priceDTO.getPrice());
+        return ResponseEntity.ok().build();
+    }
 }
