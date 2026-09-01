@@ -35,3 +35,15 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# Local machine config (not portable across environments)
+gradle.properties
+
+# Local dev H2 database files
+pos_dev.mv.db
+pos_dev.trace.db
+pos_dev.lock.db
+
+# Env files
+.env
+.env.*
