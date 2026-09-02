@@ -23,7 +23,7 @@ public class SaleDetail {
     @JoinColumn(name = "product_id")
     private Product product;
 
-    @Column(name = "sole_amount")
+    @Column(name = "sale_amount")
     private BigDecimal amount;
 
     @Column

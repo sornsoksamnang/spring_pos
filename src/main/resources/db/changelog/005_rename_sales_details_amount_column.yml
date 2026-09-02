@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010_rename_sales_details_amount_id_to_sale_amount
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - renameColumn:
+            tableName: sales_details
+            oldColumnName: amount_id
+            newColumnName: sale_amount
+            columnDataType: NUMERIC(38,2)

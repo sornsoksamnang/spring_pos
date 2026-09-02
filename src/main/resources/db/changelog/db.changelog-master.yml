@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       file: 004_widen_id_columns_and_add_product_tables.yml
       relativeToChangelogFile: true
+  - include:
+      file: 005_rename_sales_details_amount_column.yml
+      relativeToChangelogFile: true
