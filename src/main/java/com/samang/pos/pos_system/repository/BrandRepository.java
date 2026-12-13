@@ -13,4 +13,4 @@ import com.samang.pos.pos_system.entity.Brand;
 public interface BrandRepository extends JpaRepository<Brand, Long> , JpaSpecificationExecutor<Brand> {
     List <Brand> findByNameLike(String name);
     List <Brand> findByNameContaining (String name);
-}    
+}   
