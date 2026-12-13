@@ -12,3 +12,9 @@ services:
         sync: false
       - key: SPRING_DATASOURCE_PASSWORD
         sync: false
+      - key: POS_JWT_SECRET
+        generateValue: true
+      - key: POS_ADMIN_USERNAME
+        sync: false
+      - key: POS_ADMIN_PASSWORD
+        sync: false

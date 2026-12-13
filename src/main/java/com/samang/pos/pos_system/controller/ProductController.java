@@ -11,6 +11,7 @@ import com.samang.pos.pos_system.mapper.ProductMapper;
 import com.samang.pos.pos_system.service.BrandService;
 import com.samang.pos.pos_system.service.ModelService;
 import com.samang.pos.pos_system.service.ProductService;
+import com.samang.pos.pos_system.util.Pagination;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import jakarta.validation.Valid;
@@ -31,6 +32,26 @@ public class ProductController {
     private final ProductService productService;
     private final ProductMapper productMapper;
 
+
+    /** Catalogue search for the till. */
+    @GetMapping
+    @Parameters({
+            @Parameter(name = "_page", description = "Page number (default 1)", example = "1"),
+            @Parameter(name = "_limit", description = "Page size (default 24)", example = "24")
+    })
+    public ResponseEntity<PageDTO> search(
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "inStock", defaultValue = "false") boolean inStock,
+            @Parameter(hidden = true) @RequestParam(name = Pagination.PAGE_NUMBER, defaultValue = "1") int page,
+            @Parameter(hidden = true) @RequestParam(name = Pagination.PAGE_LIMIT, defaultValue = "24") int limit) {
+        return ResponseEntity.ok(new PageDTO(
+                productService.search(q, inStock, Pagination.getPageable(page, Math.min(limit, 100)))));
+    }
+
+    @GetMapping("{productId}")
+    public ResponseEntity<ProductListDTO> getById(@PathVariable("productId") Long productId) {
+        return ResponseEntity.ok(ProductListDTO.from(productService.getById(productId)));
+    }
 
     @RequestMapping(method = RequestMethod.POST)
     public ResponseEntity<?> createBrand(@RequestBody ProductDTO productDTO) {

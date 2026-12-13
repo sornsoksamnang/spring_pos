@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011_add_sales_total_amount
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - addColumn:
+            tableName: sales
+            columns:
+              - column:
+                  name: total_amount
+                  type: NUMERIC(38,2)

@@ -1,17 +1,29 @@
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/pos_system}
-    username: ${SPRING_DATASOURCE_USERNAME:sornsoksamnang}
-    password: ${SPRING_DATASOURCE_PASSWORD:29042005}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: ${SHOW_SQL:false}
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yml
     enabled: true
 
 server:
   port: ${PORT:8080}
+
+pos:
+  security:
+    # Required. At least 32 random characters, e.g. `openssl rand -base64 48`.
+    jwt-secret: ${POS_JWT_SECRET:}
+    token-lifetime: ${POS_TOKEN_LIFETIME:12h}
+    # Comma-separated list of other sites allowed to call this API (not needed for the built-in web app).
+    allowed-origins: ${POS_ALLOWED_ORIGINS:http://localhost:4200}
+    # Used once, to create the first admin when there are no users.
+    admin-username: ${POS_ADMIN_USERNAME:}
+    admin-password: ${POS_ADMIN_PASSWORD:}

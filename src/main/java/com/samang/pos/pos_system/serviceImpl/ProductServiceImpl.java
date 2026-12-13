@@ -1,6 +1,15 @@
 package com.samang.pos.pos_system.serviceImpl;
 
 import com.samang.pos.pos_system.dto.ProductImportDTO;
+import com.samang.pos.pos_system.dto.ProductListDTO;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.annotation.Transactional;
 import com.samang.pos.pos_system.entity.Product;
 import com.samang.pos.pos_system.entity.ProductImportHistory;
 import com.samang.pos.pos_system.exception.BadRequestException;
@@ -13,6 +22,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @RequiredArgsConstructor
 @Service
@@ -63,7 +74,29 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public void validateStock(Long productId, Integer numberOfUnit) {
-
+    @Transactional(readOnly = true)
+    public Page<ProductListDTO> search(String query, boolean inStockOnly, Pageable pageable) {
+        Specification<Product> spec = (root, q, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            if (query != null && !query.isBlank()) {
+                var model = root.join("model", JoinType.LEFT);
+                var brand = model.join("brand", JoinType.LEFT);
+                var color = root.join("color", JoinType.LEFT);
+                for (String word : query.trim().toLowerCase().split("\\s+")) {
+                    String like = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                    where.add(cb.or(
+                            cb.like(cb.lower(root.get("name")), like, '\\'),
+                            cb.like(cb.lower(brand.get("name")), like, '\\'),
+                            cb.like(cb.lower(model.get("name")), like, '\\'),
+                            cb.like(cb.lower(color.get("name")), like, '\\')));
+                }
+            }
+            if (inStockOnly) {
+                where.add(cb.greaterThan(root.get("availableUnit"), 0));
+            }
+            return cb.and(where.toArray(Predicate[]::new));
+        };
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("name"));
+        return productRepository.findAll(spec, sorted).map(ProductListDTO::from);
     }
 }

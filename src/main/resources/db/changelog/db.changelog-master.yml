@@ -11,3 +11,12 @@ databaseChangeLog:
   - include:
       file: 005_rename_sales_details_amount_column.yml
       relativeToChangelogFile: true
+  - include:
+      file: 006_add_sales_total_amount.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 007_create_app_users.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 008_add_sale_payment_and_cashier.yml
+      relativeToChangelogFile: true

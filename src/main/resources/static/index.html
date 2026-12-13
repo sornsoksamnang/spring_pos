@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <noscript>This till needs JavaScript turned on.</noscript>
+
+  <!-- Login -->
+  <main id="login-view" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <h1>Sign in to the till</h1>
+      <label>Username
+        <input name="username" autocomplete="username" required autofocus>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+  </main>
+
+  <!-- App -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <span class="brand">POS</span>
+      <nav class="tabs" aria-label="Sections">
+        <button data-view="sell" class="tab">Sell</button>
+        <button data-view="history" class="tab">Sales history</button>
+        <button data-view="products" class="tab admin-only">Products</button>
+        <button data-view="reports" class="tab admin-only">Reports</button>
+        <button data-view="users" class="tab admin-only">Staff</button>
+      </nav>
+      <div class="whoami">
+        <span id="who-name"></span>
+        <button class="btn btn-quiet" id="change-password-btn">Change password</button>
+        <button class="btn btn-quiet" id="logout-btn">Sign out</button>
+      </div>
+    </header>
+
+    <!-- Sell -->
+    <section id="view-sell" class="view sell">
+      <div class="catalogue">
+        <div class="search-row">
+          <input id="product-search" type="search" placeholder="Search by brand, model or color  ( / )" aria-label="Search products" autocomplete="off">
+          <label class="check"><input type="checkbox" id="in-stock-only" checked> In stock only</label>
+        </div>
+        <div id="product-grid" class="product-grid" aria-live="polite"></div>
+        <div id="product-pager" class="pager"></div>
+      </div>
+
+      <aside class="till" aria-label="Current sale">
+        <div class="paper">
+          <div class="paper-head">
+            <strong>Current sale</strong>
+            <button class="btn btn-quiet btn-small" id="clear-cart" type="button">Clear</button>
+          </div>
+          <ul id="cart-lines" class="cart-lines"></ul>
+          <p id="cart-empty" class="cart-empty">Tap a product to add it.</p>
+
+          <dl class="sums">
+            <dt>Subtotal</dt><dd id="sum-subtotal">0.00</dd>
+            <dt>
+              Discount
+              <span class="seg seg-small" role="group" aria-label="Discount type">
+                <button type="button" data-discount="amount" class="on">$</button>
+                <button type="button" data-discount="percent">%</button>
+              </span>
+            </dt>
+            <dd><input id="discount-input" class="num" inputmode="decimal" placeholder="0" aria-label="Discount"></dd>
+            <dt class="total">Total</dt><dd id="sum-total" class="total">0.00</dd>
+          </dl>
+        </div>
+        <div class="tear" aria-hidden="true"></div>
+
+        <div class="pay">
+          <div class="seg" role="group" aria-label="Payment method">
+            <button type="button" data-method="CASH" class="on">Cash</button>
+            <button type="button" data-method="CARD">Card</button>
+            <button type="button" data-method="QR">QR</button>
+          </div>
+          <div id="cash-box" class="cash-box">
+            <label>Cash received
+              <input id="cash-input" class="num" inputmode="decimal" placeholder="0.00">
+            </label>
+            <div id="quick-cash" class="quick-cash"></div>
+            <p class="change">Change <strong id="change-amount">0.00</strong></p>
+          </div>
+          <p class="form-error" id="sell-error" role="alert" hidden></p>
+          <button id="charge-btn" class="btn btn-charge" type="button" disabled>Charge</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- History -->
+    <section id="view-history" class="view" hidden>
+      <div class="toolbar">
+        <h2>Sales history</h2>
+        <div class="range" data-range-for="history"></div>
+      </div>
+      <div class="panel">
+        <table class="table">
+          <thead><tr><th>Receipt</th><th>Time</th><th>Cashier</th><th class="r">Items</th><th>Paid by</th><th class="r">Total</th></tr></thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+        <div id="history-pager" class="pager"></div>
+      </div>
+    </section>
+
+    <!-- Products (admin) -->
+    <section id="view-products" class="view" hidden>
+      <div class="toolbar">
+        <h2>Products</h2>
+        <input id="admin-product-search" type="search" placeholder="Search products" aria-label="Search products">
+      </div>
+      <div class="panel">
+        <table class="table">
+          <thead><tr><th>Product</th><th>Brand</th><th class="r">In stock</th><th class="r">Sale price</th><th></th></tr></thead>
+          <tbody id="admin-product-rows"></tbody>
+        </table>
+        <div id="admin-product-pager" class="pager"></div>
+      </div>
+    </section>
+
+    <!-- Reports (admin) -->
+    <section id="view-reports" class="view" hidden>
+      <div class="toolbar">
+        <h2>Reports</h2>
+        <div class="range" data-range-for="reports"></div>
+      </div>
+      <div id="report-figures" class="figures"></div>
+      <div class="report-grid">
+        <div class="panel">
+          <h3>Takings by day</h3>
+          <div id="daily-chart" class="chart"></div>
+        </div>
+        <div class="panel">
+          <h3>Best sellers</h3>
+          <table class="table compact">
+            <thead><tr><th>Product</th><th class="r">Units</th><th class="r">Sales</th></tr></thead>
+            <tbody id="top-rows"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Running low <span class="muted">(5 or fewer left)</span></h3>
+          <table class="table compact">
+            <thead><tr><th>Product</th><th class="r">Left</th></tr></thead>
+            <tbody id="low-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Users (admin) -->
+    <section id="view-users" class="view" hidden>
+      <div class="toolbar">
+        <h2>Staff</h2>
+        <button class="btn btn-primary" id="add-user-btn">Add staff member</button>
+      </div>
+      <div class="panel">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody id="user-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal -->
+  <dialog id="modal">
+    <div id="modal-body"></div>
+  </dialog>
+
+  <!-- Printed receipt goes here -->
+  <div id="print-area" aria-hidden="true"></div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013_add_sale_payment_discount_and_cashier
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - addColumn:
+            tableName: sales
+            columns:
+              - column:
+                  name: subtotal
+                  type: NUMERIC(38,2)
+              - column:
+                  name: discount_amount
+                  type: NUMERIC(38,2)
+              - column:
+                  name: payment_method
+                  type: VARCHAR(20)
+              - column:
+                  name: amount_paid
+                  type: NUMERIC(38,2)
+              - column:
+                  name: change_amount
+                  type: NUMERIC(38,2)
+              - column:
+                  name: cashier_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_sales_cashier
+                    references: app_users(user_id)
+        - createIndex:
+            tableName: sales
+            indexName: idx_sales_sold_date
+            columns:
+              - column:
+                  name: sold_date
