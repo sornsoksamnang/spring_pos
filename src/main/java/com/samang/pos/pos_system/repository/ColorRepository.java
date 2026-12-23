@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.repository;
 
+import java.util.Optional;
 import com.samang.pos.pos_system.entity.Brand;
 import com.samang.pos.pos_system.entity.Color;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,4 +12,6 @@ import java.util.List;
 
 @Repository
 public interface ColorRepository extends JpaRepository<Color,Long>{
+
+    Optional<Color> findFirstByNameIgnoreCase(String name);
 }

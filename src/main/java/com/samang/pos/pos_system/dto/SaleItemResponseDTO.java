@@ -15,4 +15,6 @@ public class SaleItemResponseDTO {
     private Integer unit;
     private BigDecimal unitPrice;
     private BigDecimal amount;
+    /** The product's photo path, or null. */
+    private String imagePath;
 }

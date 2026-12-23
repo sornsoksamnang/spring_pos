@@ -37,8 +37,11 @@ Database changes are applied automatically at startup by Liquibase (`src/main/re
 | | Cashier | Admin |
 |---|---|---|
 | Search products, sell, see receipts | own sales only | all sales |
-| Add stock, set prices, create brands / models / colors / products | | yes |
-| Reports, staff accounts | | yes |
+| Open / close own shift, find and add customers | yes | yes |
+| Online orders: confirm, mark ready, cancel, ring up | yes | yes |
+| Refund or void a sale, close someone else's shift | | yes |
+| Add stock, correct stock, set prices and barcodes, create brands / models / colors / products | | yes |
+| Reports, CSV exports, stock history, store settings, staff accounts | | yes |
 
 ## Main API endpoints
 
@@ -47,10 +50,53 @@ Database changes are applied automatically at startup by Liquibase (`src/main/re
 | POST | `/auth/login` | `{username, password}` → `{token, expiresAt, user}`; send `Authorization: Bearer <token>` after |
 | GET / PUT | `/auth/me`, `/auth/me/password` | current user, change own password |
 | GET | `/products?q=&inStock=true` | search the catalogue |
-| POST | `/sales` | sell: `{productSold:[{productId, numberOfUnit}], paymentMethod, amountPaid, discountAmount or discountPercent}` |
+| POST / PUT | `/models`, `/models/{id}` | admin: `{brandId, name}` adds a model (no duplicate names in a brand); `{name}` renames it and its products |
+| POST | `/products` | admin: create a product in one step: `{modelId or brandName/brandId + modelName, colorId or colorName, salePrice, openingStock, unitCost, barcode, imagePath}`; new brand / model / colour names are created, existing ones reused whatever the case |
+| POST | `/sales` | sell: `{productSold:[{productId, numberOfUnit}], paymentMethod, amountPaid, discountAmount or discountPercent}`; admins may add `saleDate` to record an earlier sale (never a future one) |
 | GET | `/sales?from=&to=`, `/sales/{id}` | history and receipts |
 | GET | `/reports/summary`, `/reports/daily`, `/reports/top-products`, `/reports/low-stock` | admin reports (`from` / `to` are `yyyy-MM-dd`) |
 | GET / POST / PUT | `/users`, `/users/{id}`, `/users/{id}/password` | admin: staff accounts |
+| GET / PUT | `/settings` | store name, address, phone, receipt footer, VAT % (added after discount), riel per dollar; PUT is admin |
+| POST | `/sales` (cash) | `amountPaid` in dollars and/or `amountPaidKhr` in riel; `customerId` optional. Riel is compared to the total rounded to 100 riel |
+| POST | `/sales/{id}/refunds`, `/sales/{id}/void` | admin: `{items:[{productId, numberOfUnit}], reason}` or `{reason}`; units go back to stock |
+| GET / POST / PUT | `/customers?q=`, `/customers/{id}`, `/customers/{id}/sales` | find, add (anyone) and edit (admin) customers |
+| POST / GET | `/shifts`, `/shifts/current`, `/shifts/current/close`, `/shifts/{id}/close`, `/shifts` | open with a cash count, close with dollars + riel counted; `current` is 204 when none is open |
+| GET / PUT / POST | `/products/barcode/{code}`, `/products/{id}/barcode`, `/products/{id}/adjust`, `/products/{id}/movements` | scan lookup, set barcode, correct stock with a reason, stock history |
+| GET | `/exports/sales.csv`, `/exports/sale-items.csv`, `/exports/products.csv` | admin: CSV for Excel (UTF-8 with BOM) |
+| GET | `/shop/info`, `/shop/brands`, `/shop/colors`, `/shop/products?q=&brand=&color=&minPrice=&maxPrice=&inStock=&sort=`, `/shop/products/{id}`, `/shop/products/{id}/variants` | **public, no sign-in**: store details and products that have a price (no cost, barcode or exact stock above 5) |
+| POST / GET | `/shop/orders`, `/shop/orders/{code}` | **public**: `{name, phone, note, items:[{productId, quantity}]}` reserves for pickup (max 5 of each, 10 products, 3 open orders per phone); returns an 8-letter code to track it. Stock is only taken when the order is rung up |
+| POST | `/shop/account/register`, `/shop/account/login` | **public**: shopper accounts. `{name, phone, password}` (8+ characters) or `{phone, password}` → `{token, expiresAt, account}`. A shopper token only opens `/shop/account/**`, never the staff API. Sending it with `POST /shop/orders` puts the order on the account |
+| GET | `/shop/account/me`, `/shop/account/orders` | **shopper token**: own details; own orders, newest first (only orders placed while signed in) |
+| PUT | `/shop/account/me`, `/shop/account/me/password` | **shopper token**: `{name}`; `{currentPassword, newPassword}` |
+| GET / POST | `/orders?status=`, `/orders/counts`, `/orders/{id}`, `/orders/{id}/status`, `/orders/{id}/complete` | staff: online orders go New → Confirmed → Ready, or Cancelled with a reason; `complete` takes the payment like `/sales` and returns the receipt (an order already paid by KHQR is rung up as a QR sale for what was paid) |
+| POST / GET | `/shop/orders/{code}/khqr` | **public**: POST gives the order's KHQR (the same one again while it can be paid); GET polls it, 204 before one exists |
+| GET / POST / GET | `/payments/khqr`, `/payments/khqr`, `/payments/khqr/{id}` | staff: `{enabled}`; `{amount}` makes a KHQR for the register; poll it until `PAID`, then `POST /sales` with `paymentMethod: QR` and `khqrPaymentId` |
+| POST | `/orders/{id}/verify-payment` | staff: ask Bakong now whether the order's KHQR was paid (past the daily limit, once per 10s) → `{paid, message}` |
+
+## KHQR payments (Bakong)
+
+Shoppers can pay an online order in advance, and the register can take a QR sale, with a Bakong KHQR
+for the exact amount. Works like CEC-Electronic, and reads the same `.env` names
+(`BAKONG_ACCOUNT_USERNAME`, `BAKONG_ACCOUNT_NAME`, `BAKONG_PROD_BASE_API_URL`, `BAKONG_QR_EXPIRY_SECONDS`,
+`BAKONG_CHECK_INTERVAL_SECONDS`, `BAKONG_DAILY_CHECK_LIMIT`, `BAKONG_MERCHANT_CITY`) as well as these:
+
+```bash
+export BAKONG_ACCOUNT_ID=your_name@bank     # the Bakong account paid into: the shop offers KHQR once this is set
+export BAKONG_ACCESS_TOKEN=...              # from https://api-bakong.nbc.gov.kh/register, renew every 90 days
+export BAKONG_MERCHANT_NAME="Your Shop"     # optional: the name banking apps show (store name if empty)
+```
+
+As in CEC, the QR is made locally, so the account alone shows it in the shop. Confirming a payment needs the
+token; the startup log says whether it works and when it expires. Without a working token, payments aren't
+confirmed automatically (staff check the customer's bank receipt), "Verify payment" says why, and the register
+keeps its plain QR sale.
+
+The QR is made on the server (`util/Khqr`, byte-for-byte the same as the CEC-Electronic integration); Bakong's
+`check_transaction_by_md5` is then asked whether it was paid. A self-registered token allows about 100 checks a
+day, so the server asks about one QR at most every `BAKONG_CHECK_EVERY` (15s) and at most
+`BAKONG_DAILY_CHECK_LIMIT` (90) times a day in all, however often pages poll. Shop payments keep being checked
+every 5 minutes for 2 hours after the shopper closes the page. A QR is only marked expired once Bakong says it
+wasn't paid; "couldn't ask" leaves it open, so a payment is never lost to a network error or the quota.
 
 ## Tests
 

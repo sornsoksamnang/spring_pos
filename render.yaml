@@ -18,3 +18,10 @@ services:
         sync: false
       - key: POS_ADMIN_PASSWORD
         sync: false
+      # Bakong KHQR payments; leave unset to turn KHQR off.
+      - key: BAKONG_ACCOUNT_ID
+        sync: false
+      - key: BAKONG_ACCESS_TOKEN
+        sync: false
+      - key: BAKONG_MERCHANT_NAME
+        sync: false

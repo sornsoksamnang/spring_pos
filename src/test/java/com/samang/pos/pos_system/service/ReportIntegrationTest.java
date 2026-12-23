@@ -52,6 +52,7 @@ public class ReportIntegrationTest {
     @Autowired private ColorRepository colorRepository;
     @Autowired private ProductRepository productRepository;
     @Autowired private AppUserRepository userRepository;
+    @Autowired private SaleRepository saleRepository;
 
     private static int nextYear = 2001;
 
@@ -77,15 +78,15 @@ public class ReportIntegrationTest {
         cashier2 = user(Role.CASHIER);
         admin = user(Role.ADMIN);
 
-        SaleDTO s1 = sale(day1, line(a, 2));
+        SaleDTO s1 = sale(line(a, 2));
         s1.setPaymentMethod(PaymentMethod.CARD);
-        saleService.sell(s1, cashier1);
+        sellOn(day1, s1, cashier1);
 
-        SaleDTO s2 = sale(day2, line(a, 1), line(b, 2));
+        SaleDTO s2 = sale(line(a, 1), line(b, 2));
         s2.setDiscountAmount(new BigDecimal("10"));
         s2.setPaymentMethod(PaymentMethod.CASH);
         s2.setAmountPaid(new BigDecimal("150"));
-        saleService.sell(s2, cashier2);
+        sellOn(day2, s2, cashier2);
     }
 
     @Test
@@ -144,6 +145,18 @@ public class ReportIntegrationTest {
         assertThat(top.get(0).unitsSold()).isEqualTo(3);
         assertThat(top.get(0).salesAmount()).isEqualByComparingTo("300");
         assertThat(reportService.topProducts(DateRange.of(day1, day2), 1)).hasSize(1);
+    }
+
+    @Test
+    void topProducts_andLowStock_carryTheProductPhoto() {
+        a.setImagePath("/products/%d/image?v=1".formatted(a.getId()));
+        productRepository.save(a);
+
+        assertThat(reportService.topProducts(DateRange.of(day1, day2), 10).get(0).imagePath())
+                .isEqualTo("/products/%d/image?v=1".formatted(a.getId()));
+        reportService.lowStock(1_000_000).stream().filter(l -> l.productId().equals(a.getId())).findFirst()
+                .ifPresentOrElse(l -> assertThat(l.imagePath()).isEqualTo(a.getImagePath()),
+                        () -> { throw new AssertionError("product a missing from low stock"); });
     }
 
     @Test
@@ -229,10 +242,20 @@ public class ReportIntegrationTest {
         return dto;
     }
 
-    private static SaleDTO sale(LocalDate day, ProductSoldDTO... lines) {
+    private static SaleDTO sale(ProductSoldDTO... lines) {
         SaleDTO dto = new SaleDTO();
         dto.setProductSold(List.of(lines));
-        dto.setSaleDate(day.atTime(10, 0));
         return dto;
+    }
+
+    /**
+     * Rings the sale up as the cashier, then moves it to 10:00 on the given day. Only admins may pass
+     * a sale date to the service, but the reports need sales by particular cashiers on particular days.
+     */
+    private void sellOn(LocalDate day, SaleDTO dto, AppUser cashier) {
+        Long saleId = saleService.sell(dto, cashier).getSaleId();
+        var sale = saleRepository.findById(saleId).orElseThrow();
+        sale.setSaleDate(day.atTime(10, 0));
+        saleRepository.save(sale);
     }
 }

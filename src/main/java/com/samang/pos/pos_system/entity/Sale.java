@@ -49,6 +49,40 @@ public class Sale {
     @JoinColumn(name = "cashier_id")
     private AppUser cashier;
 
+    /** VAT percent used for this sale, copied from the store settings at the time. */
+    @Column(name = "tax_rate")
+    private BigDecimal taxRate;
+
+    @Column(name = "tax_amount")
+    private BigDecimal taxAmount;
+
+    /** Riel per dollar when the sale was made. */
+    @Column(name = "exchange_rate")
+    private BigDecimal exchangeRate;
+
+    /** Riel handed over in cash, on top of amountPaid's dollar part. */
+    @Column(name = "amount_paid_khr")
+    private BigDecimal amountPaidKhr;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shift_id")
+    private Shift shift;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    private SaleStatus status = SaleStatus.COMPLETED;
+
+    @Column(name = "refunded_amount")
+    private BigDecimal refundedAmount = BigDecimal.ZERO;
+
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)

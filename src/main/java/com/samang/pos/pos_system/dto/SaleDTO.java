@@ -34,4 +34,17 @@ public class SaleDTO {
     /** Money received. Required for CASH; for CARD and QR it is the total. */
     @DecimalMin(value = "0", message = "Amount paid can not be negative")
     private BigDecimal amountPaid;
+
+    /** Riel handed over for a cash sale, alone or with dollars in amountPaid. */
+    @DecimalMin(value = "0", message = "Riel paid can not be negative")
+    private BigDecimal amountPaidKhr;
+
+    /** Optional: who bought it. */
+    private Long customerId;
+
+    /**
+     * For a QR sale paid by Bakong KHQR: the payment from POST /payments/khqr, once it is PAID.
+     * It must be for exactly the sale's total and can pay for one sale only.
+     */
+    private Long khqrPaymentId;
 }

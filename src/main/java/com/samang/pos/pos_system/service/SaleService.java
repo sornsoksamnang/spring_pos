@@ -16,4 +16,7 @@ public interface SaleService {
 
     /** Newest first. Cashiers only get their own sales; admins can filter by cashierId or see all. */
     Page<SaleSummaryDTO> list(DateRange range, Long cashierId, AppUser viewer, Pageable pageable);
+
+    /** A customer's purchases, newest first, any date. Cashiers only see the ones they made. */
+    Page<SaleSummaryDTO> listForCustomer(Long customerId, AppUser viewer, Pageable pageable);
 }

@@ -7,6 +7,7 @@ import com.samang.pos.pos_system.dto.report.TopProductDTO;
 import com.samang.pos.pos_system.entity.PaymentMethod;
 import com.samang.pos.pos_system.repository.ProductImportHistoryRepository;
 import com.samang.pos.pos_system.repository.ProductRepository;
+import com.samang.pos.pos_system.repository.RefundRepository;
 import com.samang.pos.pos_system.repository.SaleDetailRepository;
 import com.samang.pos.pos_system.repository.SaleRepository;
 import com.samang.pos.pos_system.service.ReportService;
@@ -30,6 +31,7 @@ public class ReportServiceImpl implements ReportService {
     private final SaleDetailRepository saleDetailRepository;
     private final ProductRepository productRepository;
     private final ProductImportHistoryRepository importHistoryRepository;
+    private final RefundRepository refundRepository;
 
     @Override
     public SalesSummaryReportDTO summary(DateRange range) {
@@ -40,9 +42,16 @@ public class ReportServiceImpl implements ReportService {
         long numberOfSales = ((Number) totals[0]).longValue();
         BigDecimal subtotal = money(totals[1]);
         BigDecimal discounts = money(totals[2]);
-        BigDecimal revenue = money(totals[3]);
+        BigDecimal salesTotal = money(totals[3]);
+        BigDecimal salesTax = money(totals[4]);
         BigDecimal average = numberOfSales == 0 ? money(BigDecimal.ZERO)
-                : revenue.divide(BigDecimal.valueOf(numberOfSales), 2, RoundingMode.HALF_UP);
+                : salesTotal.divide(BigDecimal.valueOf(numberOfSales), 2, RoundingMode.HALF_UP);
+
+        Object[] refundTotals = refundRepository.totalsBetween(from, to).get(0);
+        long numberOfRefunds = ((Number) refundTotals[0]).longValue();
+        BigDecimal refunds = money(refundTotals[1]);
+        BigDecimal taxes = salesTax.subtract(money(refundTotals[2]));
+        BigDecimal revenue = salesTotal.subtract(refunds);
 
         Map<PaymentMethod, BigDecimal> byMethod = new EnumMap<>(PaymentMethod.class);
         for (Object[] row : saleRepository.revenueByPaymentMethod(from, to)) {
@@ -50,11 +59,20 @@ public class ReportServiceImpl implements ReportService {
                 byMethod.put((PaymentMethod) row[0], money(row[1]));
             }
         }
+        for (Object[] row : refundRepository.byPaymentMethodBetween(from, to)) {
+            if (row[0] != null) {
+                byMethod.merge((PaymentMethod) row[0], money(row[1]).negate(), BigDecimal::add);
+            }
+        }
 
         // Cost of goods: units sold x average import price of each product.
         Map<Long, Long> unitsByProduct = new HashMap<>();
         for (Object[] row : saleDetailRepository.unitsByProductBetween(from, to)) {
             unitsByProduct.put((Long) row[0], ((Number) row[1]).longValue());
+        }
+        // Units that came back no longer count as sold, so their cost comes off too.
+        for (Object[] row : refundRepository.unitsByProductBetween(from, to)) {
+            unitsByProduct.merge((Long) row[0], -((Number) row[1]).longValue(), Long::sum);
         }
         Map<Long, BigDecimal> averageCost = new HashMap<>();
         if (!unitsByProduct.isEmpty()) {
@@ -79,7 +97,8 @@ public class ReportServiceImpl implements ReportService {
         costOfGoods = money(costOfGoods);
 
         return new SalesSummaryReportDTO(range.from(), range.to(), numberOfSales, unitsSold, subtotal, discounts,
-                revenue, average, costOfGoods, revenue.subtract(costOfGoods), unitsWithoutCost, byMethod);
+                taxes, numberOfRefunds, refunds, revenue, average, costOfGoods,
+                revenue.subtract(taxes).subtract(costOfGoods), unitsWithoutCost, byMethod);
     }
 
     @Override
@@ -95,6 +114,9 @@ public class ReportServiceImpl implements ReportService {
             counts.get(day)[0]++;
             revenue.merge(day, row[1] == null ? BigDecimal.ZERO : (BigDecimal) row[1], BigDecimal::add);
         }
+        for (Object[] row : refundRepository.datesAndAmountsBetween(range.start(), range.endExclusive())) {
+            revenue.merge(((LocalDateTime) row[0]).toLocalDate(), ((BigDecimal) row[1]).negate(), BigDecimal::add);
+        }
         return counts.keySet().stream()
                 .map(d -> new DailySalesDTO(d, counts.get(d)[0], money(revenue.get(d))))
                 .toList();
@@ -105,7 +127,7 @@ public class ReportServiceImpl implements ReportService {
         int size = Math.clamp(limit, 1, 100);
         return saleDetailRepository.topProductsBetween(range.start(), range.endExclusive(), PageRequest.of(0, size))
                 .stream()
-                .map(r -> new TopProductDTO((Long) r[0], (String) r[1], ((Number) r[2]).longValue(), money(r[3])))
+                .map(r -> new TopProductDTO((Long) r[0], (String) r[1], ((Number) r[2]).longValue(), money(r[3]), (String) r[4]))
                 .toList();
     }
 
@@ -113,7 +135,7 @@ public class ReportServiceImpl implements ReportService {
     public List<LowStockDTO> lowStock(int threshold) {
         return productRepository.findLowStock(Math.max(threshold, 0)).stream()
                 .map(p -> new LowStockDTO(p.getId(), p.getName(),
-                        p.getAvailableUnit() == null ? 0 : p.getAvailableUnit(), p.getSalePrice()))
+                        p.getAvailableUnit() == null ? 0 : p.getAvailableUnit(), p.getSalePrice(), p.getImagePath()))
                 .toList();
     }
 

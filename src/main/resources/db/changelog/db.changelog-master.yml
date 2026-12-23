@@ -20,3 +20,18 @@ databaseChangeLog:
   - include:
       file: 008_add_sale_payment_and_cashier.yml
       relativeToChangelogFile: true
+  - include:
+      file: 009_store_operations.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 010_online_orders.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 011_product_images.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 012_shop_accounts.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 013_khqr_payments.yml
+      relativeToChangelogFile: true

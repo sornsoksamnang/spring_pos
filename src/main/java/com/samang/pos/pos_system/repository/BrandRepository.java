@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.repository;
 
+import java.util.Optional;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,6 @@ import com.samang.pos.pos_system.entity.Brand;
 public interface BrandRepository extends JpaRepository<Brand, Long> , JpaSpecificationExecutor<Brand> {
     List <Brand> findByNameLike(String name);
     List <Brand> findByNameContaining (String name);
-}   
+
+    Optional<Brand> findFirstByNameIgnoreCase(String name);
+}

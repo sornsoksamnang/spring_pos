@@ -10,6 +10,11 @@ spring:
     hibernate:
       ddl-auto: validate
     show-sql: ${SHOW_SQL:false}
+  servlet:
+    multipart:
+      # Photos are checked against 2 MB in ProductImageServiceImpl; this is the hard cap.
+      max-file-size: 5MB
+      max-request-size: 5MB
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yml
     enabled: true
@@ -27,3 +32,21 @@ pos:
     # Used once, to create the first admin when there are no users.
     admin-username: ${POS_ADMIN_USERNAME:}
     admin-password: ${POS_ADMIN_PASSWORD:}
+  bakong:
+    # Bakong KHQR payments, in the shop and at the register. KHQR is offered only when both the
+    # account and the token are set. Get the token at https://api-bakong.nbc.gov.kh/register;
+    # it expires after 90 days. The CEC-Electronic names (BAKONG_ACCOUNT_USERNAME, BAKONG_ACCOUNT_NAME,
+    # BAKONG_PROD_BASE_API_URL, BAKONG_QR_EXPIRY_SECONDS, BAKONG_CHECK_INTERVAL_SECONDS) work too, so one
+    # .env can serve both projects. An expired token turns KHQR off (the startup log says so).
+    account-id: ${BAKONG_ACCOUNT_ID:${BAKONG_ACCOUNT_USERNAME:}}
+    access-token: ${BAKONG_ACCESS_TOKEN:}
+    # The name the customer's banking app shows (max 25 characters); the store name from Settings when empty.
+    merchant-name: ${BAKONG_MERCHANT_NAME:${BAKONG_ACCOUNT_NAME:}}
+    merchant-city: ${BAKONG_MERCHANT_CITY:Phnom Penh}
+    base-url: ${BAKONG_BASE_URL:${BAKONG_PROD_BASE_API_URL:https://api-bakong.nbc.gov.kh/v1}}
+    qr-lifetime: ${BAKONG_QR_LIFETIME:${BAKONG_QR_EXPIRY_SECONDS:600}s}
+    # Bakong is asked about one QR at most this often, and at most daily-check-limit times a day in all,
+    # so polling pages can't use up the token's daily quota (100 for a self-registered token: about
+    # 20 minutes of waiting QRs a day at 15s). With a production token, lower check-every to confirm faster.
+    check-every: ${BAKONG_CHECK_EVERY:${BAKONG_CHECK_INTERVAL_SECONDS:15}s}
+    daily-check-limit: ${BAKONG_DAILY_CHECK_LIMIT:90}

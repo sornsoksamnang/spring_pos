@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
@@ -30,4 +31,24 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Override
     @EntityGraph(attributePaths = {"model", "model.brand", "color"})
     Page<Product> findAll(Specification<Product> spec, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"model", "model.brand", "color"})
+    Optional<Product> findByBarcode(String barcode);
+
+    @EntityGraph(attributePaths = {"model", "model.brand", "color"})
+    List<Product> findAllByOrderByNameAsc();
+
+    /** Rows of [brandId, brandName] for brands with at least one product that has a price. */
+    @Query("select distinct b.id, b.name from Product p join p.model m join m.brand b where p.salePrice is not null order by b.name")
+    List<Object[]> brandsOnSale();
+
+    /** Rows of [colorId, colorName] for colours with at least one product that has a price. */
+    @Query("select distinct c.id, c.name from Product p join p.color c where p.salePrice is not null order by c.name")
+    List<Object[]> colorsOnSale();
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByModelIdAndColorId(Long modelId, Long colorId);
+
+    List<Product> findByModelId(Long modelId);
 }

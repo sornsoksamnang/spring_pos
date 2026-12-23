@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023_create_shop_accounts
+      author: sornsoksamnang404@gmail.com
+      changes:
+        # Shoppers who register on the public shop. Kept apart from staff (app_users) on purpose:
+        # a shopper can never sign in to the staff screens.
+        - createTable:
+            tableName: shop_accounts
+            columns:
+              - column: {name: account_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: name, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: phone, type: VARCHAR(40), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_shop_accounts_phone}}
+              - column: {name: password_hash, type: VARCHAR(255), constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        # Orders placed while signed in, so "My orders" shows only the shopper's own orders.
+        - addColumn:
+            tableName: online_orders
+            columns:
+              - column: {name: account_id, type: BIGINT, constraints: {foreignKeyName: fk_online_orders_account, references: shop_accounts(account_id)}}
+        - createIndex:
+            tableName: online_orders
+            indexName: idx_online_orders_account
+            columns:
+              - column: {name: account_id}

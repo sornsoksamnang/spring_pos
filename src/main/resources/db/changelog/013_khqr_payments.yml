@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024_create_khqr_payments
+      author: sornsoksamnang404@gmail.com
+      changes:
+        # Every Bakong KHQR shown to a customer, for an online order or a sale at the register.
+        # Bakong finds a payment by the MD5 of the exact QR text.
+        - createTable:
+            tableName: khqr_payments
+            columns:
+              - column: {name: payment_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: md5, type: VARCHAR(32), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_khqr_payments_md5}}
+              - column: {name: qr_string, type: VARCHAR(512), constraints: {nullable: false}}
+              - column: {name: amount, type: "DECIMAL(12,2)", constraints: {nullable: false}}
+              - column: {name: currency, type: VARCHAR(3), constraints: {nullable: false}}
+              - column: {name: bill_number, type: VARCHAR(25), constraints: {nullable: false}}
+              - column: {name: merchant_name, type: VARCHAR(25), constraints: {nullable: false}}
+              - column: {name: status, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: order_id, type: BIGINT, constraints: {foreignKeyName: fk_khqr_payments_order, references: online_orders(order_id)}}
+              - column: {name: sale_id, type: BIGINT, constraints: {foreignKeyName: fk_khqr_payments_sale, references: sales(sale_id)}}
+              - column: {name: created_by, type: BIGINT, constraints: {foreignKeyName: fk_khqr_payments_user, references: app_users(user_id)}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+              - column: {name: expires_at, type: TIMESTAMP, constraints: {nullable: false}}
+              - column: {name: last_checked_at, type: TIMESTAMP}
+              - column: {name: paid_at, type: TIMESTAMP}
+              - column: {name: bakong_hash, type: VARCHAR(100)}
+              - column: {name: paid_from, type: VARCHAR(100)}
+        - createIndex:
+            tableName: khqr_payments
+            indexName: idx_khqr_payments_order
+            columns:
+              - column: {name: order_id}
+        - createIndex:
+            tableName: khqr_payments
+            indexName: idx_khqr_payments_status_created
+            columns:
+              - column: {name: status}
+              - column: {name: created_at}
+        # An online order paid in advance by KHQR: staff hand it over without taking money.
+        - addColumn:
+            tableName: online_orders
+            columns:
+              - column: {name: paid_at, type: TIMESTAMP}
+              - column: {name: paid_amount, type: "DECIMAL(12,2)"}
+  - changeSet:
+      id: 025_add_online_order_pay_by
+      author: sornsoksamnang404@gmail.com
+      changes:
+        # How the shopper chose to pay at checkout: COUNTER or KHQR. Older orders are empty: counter.
+        - addColumn:
+            tableName: online_orders
+            columns:
+              - column: {name: pay_by, type: VARCHAR(20)}

@@ -11,6 +11,7 @@ import com.samang.pos.pos_system.entity.PaymentMethod;
 import com.samang.pos.pos_system.entity.Product;
 import com.samang.pos.pos_system.entity.Role;
 import com.samang.pos.pos_system.exception.ApiException;
+import com.samang.pos.pos_system.exception.BadRequestException;
 import com.samang.pos.pos_system.exception.ResponeNotFoundException;
 import com.samang.pos.pos_system.repository.AppUserRepository;
 import com.samang.pos.pos_system.repository.BrandRepository;
@@ -132,13 +133,37 @@ public class SaleIntegrationTest {
     }
 
     @Test
-    public void sell_keepsGivenSaleDate() {
+    public void sell_byAdmin_keepsGivenSaleDate() {
         Product p = createProduct(1, "5.00");
         LocalDateTime date = LocalDateTime.of(2026, 1, 2, 3, 4, 5);
         SaleDTO dto = sale(line(p.getId(), 1));
         dto.setSaleDate(date);
 
-        assertThat(sell(dto).getSaleDate()).isEqualTo(date);
+        assertThat(saleService.sell(dto, newUser(Role.ADMIN)).getSaleDate()).isEqualTo(date);
+    }
+
+    @Test
+    public void sell_byCashier_withSaleDate_isRejected_andChangesNothing() {
+        Product p = createProduct(1, "5.00");
+        SaleDTO dto = sale(line(p.getId(), 1));
+        dto.setSaleDate(LocalDateTime.now().minusDays(1));
+
+        assertThatThrownBy(() -> sell(dto))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Only an admin");
+        assertThat(stockOf(p)).isEqualTo(1);
+    }
+
+    @Test
+    public void sell_withFutureSaleDate_isRejected() {
+        Product p = createProduct(1, "5.00");
+        SaleDTO dto = sale(line(p.getId(), 1));
+        dto.setSaleDate(LocalDateTime.now().plusDays(1));
+
+        assertThatThrownBy(() -> saleService.sell(dto, newUser(Role.ADMIN)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("future");
+        assertThat(stockOf(p)).isEqualTo(1);
     }
 
     @Test

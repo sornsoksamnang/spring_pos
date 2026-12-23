@@ -44,18 +44,29 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // public: login, the cashier web app, API docs, dev console
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
+                        // shopper accounts: sign up and in are public, the rest needs a shopper token
+                        .requestMatchers(HttpMethod.POST, "/shop/account/register", "/shop/account/login").permitAll()
+                        .requestMatchers("/shop/account/**").hasRole(JwtService.SHOPPER_ROLE)
+                        // the public shop: browse, order for pickup, check an order by its code
+                        .requestMatchers("/shop/**").permitAll()
+                        // product photos are loaded by <img> tags, which can't send a token
+                        .requestMatchers(HttpMethod.GET, "/products/*/image").permitAll()
                         .requestMatchers("/", "/index.html", "/app/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/h2-console/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // admin only
-                        .requestMatchers("/users/**", "/reports/**").hasRole("ADMIN")
+                        .requestMatchers("/users/**", "/reports/**", "/exports/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/products/*/movements").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/sales/*/refunds", "/sales/*/void", "/shifts/*/close").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/settings", "/customers/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/brands/**", "/models/**", "/products/**", "/colors/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/brands/**", "/models/**", "/products/**", "/colors/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/**").hasRole("ADMIN")
 
-                        // everyone signed in: browse catalogue, sell, see receipts, own account
-                        .anyRequest().authenticated())
+                        // staff signed in: browse catalogue, sell, see receipts, own account and shift, add customers.
+                        // Named roles, not just "signed in", so a shopper's token never reaches staff data.
+                        .anyRequest().hasAnyRole("ADMIN", "CASHIER"))
                 .oauth2ResourceServer(o -> o
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint((req, res, e) ->

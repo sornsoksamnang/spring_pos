@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 022_create_product_images
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: product_images
+            columns:
+              # One photo per product; it goes when the product goes.
+              - column: {name: product_id, type: BIGINT, constraints: {primaryKey: true, nullable: false, foreignKeyName: fk_product_images_product, references: products(product_id), deleteCascade: true}}
+              - column: {name: content_type, type: VARCHAR(50), constraints: {nullable: false}}
+              - column: {name: data, type: BYTEA, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP, constraints: {nullable: false}}

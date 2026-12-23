@@ -10,11 +10,14 @@ import com.samang.pos.pos_system.repository.BrandRepository;
 import com.samang.pos.pos_system.repository.ColorRepository;
 import com.samang.pos.pos_system.repository.ModelRepository;
 import com.samang.pos.pos_system.repository.ProductRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -47,6 +50,13 @@ public class ProductImportControllerTest {
     @BeforeEach
     public void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        // Received stock is recorded against the signed-in user: act as the dev admin the app creates on start.
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+    }
+
+    @AfterEach
+    public void signOut() {
+        SecurityContextHolder.clearContext();
     }
     @Autowired
     private BrandRepository brandRepository;

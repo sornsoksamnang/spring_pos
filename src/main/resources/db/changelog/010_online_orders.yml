@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 021_create_online_orders
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: online_orders
+            columns:
+              - column: {name: order_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: code, type: VARCHAR(12), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_online_orders_code}}
+              - column: {name: customer_id, type: BIGINT, constraints: {foreignKeyName: fk_online_orders_customer, references: customers(customer_id)}}
+              - column: {name: customer_name, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: phone, type: VARCHAR(40), constraints: {nullable: false}}
+              - column: {name: note, type: VARCHAR(255)}
+              - column: {name: status, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: cancel_reason, type: VARCHAR(255)}
+              - column: {name: sale_id, type: BIGINT, constraints: {foreignKeyName: fk_online_orders_sale, references: sales(sale_id)}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP}
+        - createIndex:
+            tableName: online_orders
+            indexName: idx_online_orders_status_created
+            columns:
+              - column: {name: status}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: online_orders
+            indexName: idx_online_orders_phone
+            columns:
+              - column: {name: phone}
+        - createTable:
+            tableName: online_order_items
+            columns:
+              - column: {name: order_item_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: order_id, type: BIGINT, constraints: {nullable: false, foreignKeyName: fk_online_order_items_order, references: online_orders(order_id)}}
+              - column: {name: product_id, type: BIGINT, constraints: {nullable: false, foreignKeyName: fk_online_order_items_product, references: products(product_id)}}
+              - column: {name: quantity, type: INTEGER, constraints: {nullable: false}}
+              - column: {name: unit_price, type: 'NUMERIC(38,2)', constraints: {nullable: false}}

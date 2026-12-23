@@ -1,0 +1,335 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014_create_store_settings
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: store_settings
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: store_name
+                  type: VARCHAR(120)
+              - column:
+                  name: address
+                  type: VARCHAR(255)
+              - column:
+                  name: phone
+                  type: VARCHAR(40)
+              - column:
+                  name: receipt_footer
+                  type: VARCHAR(255)
+              - column:
+                  name: tax_rate
+                  type: NUMERIC(5,2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: exchange_rate
+                  type: NUMERIC(12,2)
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+        - insert:
+            tableName: store_settings
+            columns:
+              - column: {name: id, valueNumeric: 1}
+              - column: {name: store_name, value: My Store}
+              - column: {name: tax_rate, valueNumeric: 0}
+              - column: {name: exchange_rate, valueNumeric: 4100}
+  - changeSet:
+      id: 015_create_customers
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: customers
+            columns:
+              - column:
+                  name: customer_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(40)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uq_customers_phone
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+  - changeSet:
+      id: 016_create_shifts
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: shifts
+            columns:
+              - column:
+                  name: shift_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: cashier_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_shifts_cashier
+                    references: app_users(user_id)
+                    nullable: false
+              - column:
+                  name: opened_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: closed_at
+                  type: TIMESTAMP
+              - column:
+                  name: opening_cash
+                  type: NUMERIC(38,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expected_cash
+                  type: NUMERIC(38,2)
+              - column:
+                  name: counted_usd
+                  type: NUMERIC(38,2)
+              - column:
+                  name: counted_khr
+                  type: NUMERIC(38,2)
+              - column:
+                  name: counted_cash
+                  type: NUMERIC(38,2)
+              - column:
+                  name: exchange_rate
+                  type: NUMERIC(12,2)
+              - column:
+                  name: note
+                  type: VARCHAR(255)
+        - createIndex:
+            tableName: shifts
+            indexName: idx_shifts_cashier_closed
+            columns:
+              - column: {name: cashier_id}
+              - column: {name: closed_at}
+  - changeSet:
+      id: 017_add_sale_tax_riel_customer_shift_status
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - addColumn:
+            tableName: sales
+            columns:
+              - column:
+                  name: tax_rate
+                  type: NUMERIC(5,2)
+              - column:
+                  name: tax_amount
+                  type: NUMERIC(38,2)
+              - column:
+                  name: exchange_rate
+                  type: NUMERIC(12,2)
+              - column:
+                  name: amount_paid_khr
+                  type: NUMERIC(38,2)
+              - column:
+                  name: customer_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_sales_customer
+                    references: customers(customer_id)
+              - column:
+                  name: shift_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_sales_shift
+                    references: shifts(shift_id)
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  defaultValue: COMPLETED
+              - column:
+                  name: refunded_amount
+                  type: NUMERIC(38,2)
+                  defaultValueNumeric: 0
+  - changeSet:
+      id: 018_create_refunds
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: refunds
+            columns:
+              - column:
+                  name: refund_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: sale_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_refunds_sale
+                    references: sales(sale_id)
+                    nullable: false
+              - column:
+                  name: refund_date
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_refunds_user
+                    references: app_users(user_id)
+              - column:
+                  name: shift_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_refunds_shift
+                    references: shifts(shift_id)
+              - column:
+                  name: kind
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reason
+                  type: VARCHAR(255)
+              - column:
+                  name: amount
+                  type: NUMERIC(38,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tax_amount
+                  type: NUMERIC(38,2)
+        - createTable:
+            tableName: refund_details
+            columns:
+              - column:
+                  name: refund_detail_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: refund_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_refund_details_refund
+                    references: refunds(refund_id)
+                    nullable: false
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_refund_details_product
+                    references: products(product_id)
+                    nullable: false
+              - column:
+                  name: unit
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: NUMERIC(38,2)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: refunds
+            indexName: idx_refunds_refund_date
+            columns:
+              - column: {name: refund_date}
+  - changeSet:
+      id: 019_add_product_barcode
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - addColumn:
+            tableName: products
+            columns:
+              - column:
+                  name: barcode
+                  type: VARCHAR(64)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uq_products_barcode
+  - changeSet:
+      id: 020_create_stock_movements
+      author: sornsoksamnang404@gmail.com
+      changes:
+        - createTable:
+            tableName: stock_movements
+            columns:
+              - column:
+                  name: movement_id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: product_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_stock_movements_product
+                    references: products(product_id)
+                    nullable: false
+              - column:
+                  name: movement_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: balance_after
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    foreignKeyName: fk_stock_movements_user
+                    references: app_users(user_id)
+              - column:
+                  name: note
+                  type: VARCHAR(255)
+              - column:
+                  name: reference_id
+                  type: BIGINT
+        - createIndex:
+            tableName: stock_movements
+            indexName: idx_stock_movements_product_created
+            columns:
+              - column: {name: product_id}
+              - column: {name: created_at}

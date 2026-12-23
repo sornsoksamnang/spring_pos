@@ -167,4 +167,17 @@ public class AuthSecurityTest {
                 .andExpect(status().isNoContent());
         login("cashier_d", "new-password-1");
     }
+
+    @Test
+    void unreadableRequest_is400_withAMessageStaffCanRead() throws Exception {
+        String admin = login("admin", "admin12345");
+
+        mvc.perform(post("/sales").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentMethod\":\"SHELLS\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("The request couldn't be read. Check the values and try again."));
+        mvc.perform(get("/sales/abc").header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("[abc] is not a valid saleId"));
+    }
 }

@@ -25,6 +25,10 @@ public class Product {
     @Column(name = "image_path")
     private String imagePath;
 
+    /** What the scanner reads: EAN/UPC barcode or the shop's own SKU. */
+    @Column(name = "barcode", unique = true, length = 64)
+    private String barcode;
+
     @ManyToOne
     @JoinColumn(name = "model_id")
     private Model model;
