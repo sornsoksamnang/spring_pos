@@ -40,9 +40,9 @@ out/
 gradle.properties
 
 # Local dev H2 database files
-pos_dev.mv.db
-pos_dev.trace.db
-pos_dev.lock.db
+*.mv.db*
+*.trace.db*
+*.lock.db
 
 # Env files
 .env
