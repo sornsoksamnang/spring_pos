@@ -25,7 +25,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("select p from Product p where p.id in :ids order by p.id")
     List<Product> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 
-    @Query("select p from Product p where coalesce(p.availableUnit, 0) <= :threshold order by coalesce(p.availableUnit, 0), p.name")
+    @Query("select p from Product p where p.active = true and coalesce(p.availableUnit, 0) <= :threshold order by coalesce(p.availableUnit, 0), p.name")
     List<Product> findLowStock(@Param("threshold") int threshold);
 
     @Override
@@ -39,11 +39,11 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     List<Product> findAllByOrderByNameAsc();
 
     /** Rows of [brandId, brandName] for brands with at least one product that has a price. */
-    @Query("select distinct b.id, b.name from Product p join p.model m join m.brand b where p.salePrice is not null order by b.name")
+    @Query("select distinct b.id, b.name from Product p join p.model m join m.brand b where p.active = true and p.salePrice is not null order by b.name")
     List<Object[]> brandsOnSale();
 
     /** Rows of [colorId, colorName] for colours with at least one product that has a price. */
-    @Query("select distinct c.id, c.name from Product p join p.color c where p.salePrice is not null order by c.name")
+    @Query("select distinct c.id, c.name from Product p join p.color c where p.active = true and p.salePrice is not null order by c.name")
     List<Object[]> colorsOnSale();
 
     boolean existsByNameIgnoreCase(String name);

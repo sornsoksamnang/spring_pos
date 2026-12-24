@@ -23,6 +23,8 @@ public class SaleResponseDTO {
     private List<SaleItemResponseDTO> items;
     private BigDecimal subtotal;
     private BigDecimal discountAmount;
+    /** The admin who allowed a discount above the cashier limit, or null. */
+    private String discountApprovedBy;
     private BigDecimal totalAmount;
     private PaymentMethod paymentMethod;
     private BigDecimal amountPaid;
@@ -36,6 +38,16 @@ public class SaleResponseDTO {
     private BigDecimal totalKhr;
     private BigDecimal amountPaidKhr;
     private BigDecimal changeKhr;
+    /** How it was paid: more than one row for a split payment. */
+    private List<PaymentPartDTO> payments;
+    private Integer pointsEarned;
+    private Integer pointsRedeemed;
+    private BigDecimal pointsDiscount;
+    /** The customer's points now. */
+    private Integer customerPoints;
+    private String branchName;
+    /** The sale whose goods came back in exchange for this one. */
+    private Long exchangeOfSaleId;
     private Long customerId;
     private String customerName;
     private String customerPhone;

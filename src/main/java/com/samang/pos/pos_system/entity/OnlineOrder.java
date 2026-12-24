@@ -86,6 +86,23 @@ public class OnlineOrder {
     @Column(name = "paid_amount", precision = 12, scale = 2)
     private BigDecimal paidAmount;
 
+    /** When the money for a cancelled, paid order was given back, how, and by whom. */
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "refund_method", length = 20)
+    private OrderRefundMethod refundMethod;
+
+    @Column(name = "refund_note")
+    private String refundNote;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "refunded_by")
+    private AppUser refundedBy;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

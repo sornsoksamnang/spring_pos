@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.controller;
 
+import com.samang.pos.pos_system.dto.report.StaffSalesDTO;
 import com.samang.pos.pos_system.dto.report.DailySalesDTO;
 import com.samang.pos.pos_system.dto.report.LowStockDTO;
 import com.samang.pos.pos_system.dto.report.SalesSummaryReportDTO;
@@ -41,6 +42,14 @@ public class ReportController {
             @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(name = "limit", defaultValue = "10") int limit) {
         return ResponseEntity.ok(reportService.topProducts(DateRange.of(from, to), limit));
+    }
+
+    /** Sales per cashier and branch. */
+    @GetMapping("staff")
+    public ResponseEntity<List<StaffSalesDTO>> staff(
+            @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(reportService.byStaff(DateRange.of(from, to)));
     }
 
     @GetMapping("low-stock")

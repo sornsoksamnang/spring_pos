@@ -1,5 +1,9 @@
 package com.samang.pos.pos_system.serviceImpl;
 
+import java.util.Comparator;
+import com.samang.pos.pos_system.dto.report.StaffSalesDTO;
+import com.samang.pos.pos_system.repository.ExpenseRepository;
+import com.samang.pos.pos_system.repository.SalePaymentRepository;
 import com.samang.pos.pos_system.dto.report.DailySalesDTO;
 import com.samang.pos.pos_system.dto.report.LowStockDTO;
 import com.samang.pos.pos_system.dto.report.SalesSummaryReportDTO;
@@ -32,6 +36,8 @@ public class ReportServiceImpl implements ReportService {
     private final ProductRepository productRepository;
     private final ProductImportHistoryRepository importHistoryRepository;
     private final RefundRepository refundRepository;
+    private final SalePaymentRepository salePaymentRepository;
+    private final ExpenseRepository expenseRepository;
 
     @Override
     public SalesSummaryReportDTO summary(DateRange range) {
@@ -59,11 +65,21 @@ public class ReportServiceImpl implements ReportService {
                 byMethod.put((PaymentMethod) row[0], money(row[1]));
             }
         }
-        for (Object[] row : refundRepository.byPaymentMethodBetween(from, to)) {
-            if (row[0] != null) {
-                byMethod.merge((PaymentMethod) row[0], money(row[1]).negate(), BigDecimal::add);
-            }
+        for (Object[] row : salePaymentRepository.byMethodBetween(from, to)) {
+            byMethod.merge((PaymentMethod) row[0], money(row[1]), BigDecimal::add);
         }
+        for (Object[] row : refundRepository.byPaymentMethodBetween(from, to)) {
+            PaymentMethod method = row[0] != null ? (PaymentMethod) row[0] : (PaymentMethod) row[1];
+            if (method == null) {
+                continue;
+            }
+            BigDecimal amount = money(row[2]);
+            BigDecimal cash = row[3] != null ? money(row[3]) : method == PaymentMethod.CASH ? amount : money(BigDecimal.ZERO);
+            if (cash.signum() != 0) byMethod.merge(PaymentMethod.CASH, cash.negate(), BigDecimal::add);
+            if (method != PaymentMethod.CASH) byMethod.merge(method, amount.subtract(cash).negate(), BigDecimal::add);
+        }
+        // Goods given back in an exchange pay for goods taken: it isn't money.
+        byMethod.computeIfPresent(PaymentMethod.CREDIT, (m, left) -> left.signum() == 0 ? null : left);
 
         // Cost of goods: units sold x average import price of each product.
         Map<Long, Long> unitsByProduct = new HashMap<>();
@@ -96,9 +112,11 @@ public class ReportServiceImpl implements ReportService {
         }
         costOfGoods = money(costOfGoods);
 
+        BigDecimal grossProfit = revenue.subtract(taxes).subtract(costOfGoods);
+        BigDecimal expenses = money(expenseRepository.totalBetween(range.from(), range.to()));
         return new SalesSummaryReportDTO(range.from(), range.to(), numberOfSales, unitsSold, subtotal, discounts,
                 taxes, numberOfRefunds, refunds, revenue, average, costOfGoods,
-                revenue.subtract(taxes).subtract(costOfGoods), unitsWithoutCost, byMethod);
+                grossProfit, unitsWithoutCost, byMethod, expenses, grossProfit.subtract(expenses));
     }
 
     @Override
@@ -147,5 +165,13 @@ public class ReportServiceImpl implements ReportService {
 
     private static BigDecimal money(Object value) {
         return toBigDecimal(value).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public List<StaffSalesDTO> byStaff(DateRange range) {
+        return saleRepository.byBranchAndCashier(range.start(), range.endExclusive()).stream()
+                .map(r -> new StaffSalesDTO(r[0] == null ? "Main shop" : (String) r[0], (String) r[1], ((Number) r[2]).longValue(), money(r[3])))
+                .sorted(Comparator.comparing(StaffSalesDTO::salesTotal).reversed())
+                .toList();
     }
 }

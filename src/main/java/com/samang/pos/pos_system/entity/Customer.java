@@ -26,6 +26,9 @@ public class Customer {
     @Column(name = "phone", unique = true, length = 40)
     private String phone;
 
+    @Column(name = "points", nullable = false)
+    private int points;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

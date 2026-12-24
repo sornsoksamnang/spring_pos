@@ -37,6 +37,16 @@ public class StoreSettings {
     @Column(name = "tax_rate", nullable = false)
     private BigDecimal taxRate = BigDecimal.ZERO;
 
+    /** The biggest discount, in percent of the subtotal, a cashier may give without an admin. */
+    @Column(name = "max_cashier_discount", nullable = false)
+    private BigDecimal maxCashierDiscount = BigDecimal.valueOf(20);
+
+    @Column(name = "points_per_dollar", nullable = false)
+    private BigDecimal pointsPerDollar = BigDecimal.ZERO;
+
+    @Column(name = "point_value", nullable = false)
+    private BigDecimal pointValue = new BigDecimal("0.01");
+
     /** Riel for one US dollar. */
     @Column(name = "exchange_rate")
     private BigDecimal exchangeRate;

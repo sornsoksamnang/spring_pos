@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.serviceImpl;
 
+import com.samang.pos.pos_system.util.Texts;
 import com.samang.pos.pos_system.entity.Product;
 import com.samang.pos.pos_system.entity.Sale;
 import com.samang.pos.pos_system.entity.SaleDetail;
@@ -44,7 +45,7 @@ public class ExportServiceImpl implements ExportService {
                 Stream.<List<Object>>of(List.of("Sale", "Date", "Cashier", "Customer", "Status", "Payment", "Subtotal",
                         "Discount", "Tax", "Total", "Refunded", "Paid", "Paid in riel", "Change")),
                 sales.stream().map(s -> List.<Object>of(
-                        s.getId(), s.getSaleDate().format(TIME), text(SaleServiceImpl.displayName(s.getCashier())),
+                        s.getId(), s.getSaleDate().format(TIME), text(Texts.nameOf(s.getCashier())),
                         s.getCustomer() == null ? "" : s.getCustomer().getName(),
                         s.getStatus() == null ? SaleStatus.COMPLETED : s.getStatus(),
                         s.getPaymentMethod() == null ? "" : s.getPaymentMethod(),
@@ -57,11 +58,12 @@ public class ExportServiceImpl implements ExportService {
     public byte[] saleItems(DateRange range) {
         List<SaleDetail> lines = saleDetailRepository.linesBetween(range.start(), range.endExclusive());
         return csv(Stream.concat(
-                Stream.<List<Object>>of(List.of("Sale", "Date", "Product", "Units", "Unit price", "Amount", "Sale status")),
+                Stream.<List<Object>>of(List.of("Sale", "Date", "Product", "Units", "Unit price", "Amount", "Sale status", "IMEI", "Warranty until")),
                 lines.stream().map(d -> List.<Object>of(
                         d.getSale().getId(), d.getSale().getSaleDate().format(TIME), d.getProduct().getName(), d.getUnit(),
                         num(d.getAmount().divide(BigDecimal.valueOf(d.getUnit()), 2, RoundingMode.HALF_UP)), num(d.getAmount()),
-                        d.getSale().getStatus() == null ? SaleStatus.COMPLETED : d.getSale().getStatus()))));
+                        d.getSale().getStatus() == null ? SaleStatus.COMPLETED : d.getSale().getStatus(),
+                        text(d.getSerials()).replace(",", " "), d.getWarrantyUntil() == null ? "" : d.getWarrantyUntil()))));
     }
 
     @Override

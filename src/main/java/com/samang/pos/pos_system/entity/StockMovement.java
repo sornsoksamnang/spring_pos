@@ -38,6 +38,12 @@ public class StockMovement {
     @Column(name = "movement_type", nullable = false, length = 20)
     private MovementType type;
 
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 

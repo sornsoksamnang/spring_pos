@@ -27,6 +27,8 @@ public class UserServiceImpl implements UserService {
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUser currentUser;
+    private final Branches branches;
+    private final ActivityLog activity;
 
     @Override
     public List<UserDTO> list() {
@@ -44,6 +46,8 @@ public class UserServiceImpl implements UserService {
         user.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
         user.setFullName(dto.getFullName());
         user.setRole(dto.getRole());
+        if (dto.getBranchId() != null) user.setBranch(branches.open(dto.getBranchId()));
+        activity.record("USER_CREATED", "%s as %s".formatted(user.getUsername(), user.getRole()));
         return UserDTO.from(userRepository.save(user));
     }
 
@@ -60,6 +64,8 @@ public class UserServiceImpl implements UserService {
         if (dto.getFullName() != null) user.setFullName(dto.getFullName());
         if (dto.getRole() != null) user.setRole(dto.getRole());
         if (dto.getEnabled() != null) user.setEnabled(dto.getEnabled());
+        if (dto.getBranchId() != null) user.setBranch(branches.open(dto.getBranchId()));
+        activity.record("USER_CHANGED", "%s: %s, %s".formatted(user.getUsername(), user.getRole(), user.isEnabled() ? "enabled" : "disabled"));
         return UserDTO.from(userRepository.save(user));
     }
 
@@ -68,6 +74,7 @@ public class UserServiceImpl implements UserService {
     public void resetPassword(Long userId, String newPassword) {
         AppUser user = getUser(userId);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        activity.record("PASSWORD_RESET", user.getUsername());
         userRepository.save(user);
     }
 

@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.controller;
 
+import com.samang.pos.pos_system.dto.ApprovalDTO;
 import com.samang.pos.pos_system.dto.ChangePasswordDTO;
 import com.samang.pos.pos_system.dto.LoginRequestDTO;
 import com.samang.pos.pos_system.dto.LoginResponseDTO;
@@ -23,6 +24,13 @@ public class AuthController {
     @PostMapping("login")
     public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    /** For signed-in staff: is this an admin's sign-in? 204 when it is. Used to approve something at the till. */
+    @PostMapping("verify-admin")
+    public ResponseEntity<Void> verifyAdmin(@Valid @RequestBody ApprovalDTO approval) {
+        authService.verifyAdmin(approval);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("me")

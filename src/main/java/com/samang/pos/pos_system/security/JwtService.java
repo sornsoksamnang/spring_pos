@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.security;
 
+import com.samang.pos.pos_system.entity.Role;
 import com.samang.pos.pos_system.entity.AppUser;
 import com.samang.pos.pos_system.entity.ShopAccount;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ import java.time.Instant;
 public class JwtService {
     public static final String ROLE_CLAIM = "role";
     public static final String USER_ID_CLAIM = "uid";
-    /** The role claim on shopper tokens. Not a staff {@link com.samang.pos.pos_system.entity.Role}, on purpose. */
+    /** The role claim on shopper tokens. Not a staff {@link Role}, on purpose. */
     public static final String SHOPPER_ROLE = "SHOPPER";
 
     /** Shoppers stay signed in on their own phone for a month. */

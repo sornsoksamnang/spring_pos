@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.controller;
 
+import com.samang.pos.pos_system.dto.shop.OrderRefundRequestDTO;
 import com.samang.pos.pos_system.dto.PageDTO;
 import com.samang.pos.pos_system.dto.SaleResponseDTO;
 import com.samang.pos.pos_system.dto.shop.CompleteOrderDTO;
@@ -61,6 +62,12 @@ public class OrderController {
     @PostMapping("{orderId}/verify-payment")
     public ResponseEntity<KhqrService.VerifyResult> verifyPayment(@PathVariable("orderId") Long orderId) {
         return ResponseEntity.ok(khqrService.verifyOrderPayment(orderId));
+    }
+
+    /** Admin only: record that a cancelled order's payment was given back. */
+    @PostMapping("{orderId}/refund")
+    public ResponseEntity<OrderDTO> refund(@PathVariable("orderId") Long orderId, @Valid @RequestBody OrderRefundRequestDTO request) {
+        return ResponseEntity.ok(orderService.refund(orderId, request, currentUser.get()));
     }
 
     @PostMapping("{orderId}/complete")

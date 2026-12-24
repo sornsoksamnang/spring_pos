@@ -1,169 +1,236 @@
 package com.samang.pos.pos_system.serviceImpl;
 
-import com.samang.pos.pos_system.dto.RefundDTO;
-import com.samang.pos.pos_system.dto.RefundItemDTO;
+import com.samang.pos.pos_system.dto.ProductSoldDTO;
+import com.samang.pos.pos_system.dto.SaleDTO;
+import com.samang.pos.pos_system.dto.SaleResponseDTO;
+import com.samang.pos.pos_system.dto.SaleSummaryDTO;
+import com.samang.pos.pos_system.entity.AppUser;
+import com.samang.pos.pos_system.entity.Branch;
 import com.samang.pos.pos_system.entity.Customer;
 import com.samang.pos.pos_system.entity.KhqrPayment;
 import com.samang.pos.pos_system.entity.MovementType;
-import com.samang.pos.pos_system.entity.Refund;
-import com.samang.pos.pos_system.entity.SaleStatus;
-import com.samang.pos.pos_system.entity.StoreSettings;
-import com.samang.pos.pos_system.repository.CustomerRepository;
-import com.samang.pos.pos_system.repository.RefundRepository;
-import com.samang.pos.pos_system.repository.ShiftRepository;
-import com.samang.pos.pos_system.service.KhqrService;
-import com.samang.pos.pos_system.service.SettingsService;
-import com.samang.pos.pos_system.util.Money;
-import com.samang.pos.pos_system.dto.ProductSoldDTO;
-import com.samang.pos.pos_system.dto.SaleDTO;
-import com.samang.pos.pos_system.dto.SaleItemResponseDTO;
-import com.samang.pos.pos_system.dto.SaleResponseDTO;
-import com.samang.pos.pos_system.entity.AppUser;
-import com.samang.pos.pos_system.entity.PaymentMethod;
 import com.samang.pos.pos_system.entity.Product;
+import com.samang.pos.pos_system.entity.Promotion;
 import com.samang.pos.pos_system.entity.Role;
 import com.samang.pos.pos_system.entity.Sale;
 import com.samang.pos.pos_system.entity.SaleDetail;
+import com.samang.pos.pos_system.entity.SaleStatus;
 import com.samang.pos.pos_system.exception.ApiException;
 import com.samang.pos.pos_system.exception.BadRequestException;
 import com.samang.pos.pos_system.exception.ResponeNotFoundException;
-import com.samang.pos.pos_system.repository.ProductRepository;
+import com.samang.pos.pos_system.repository.CustomerRepository;
 import com.samang.pos.pos_system.repository.SaleDetailRepository;
 import com.samang.pos.pos_system.repository.SaleRepository;
-import com.samang.pos.pos_system.dto.SaleSummaryDTO;
+import com.samang.pos.pos_system.repository.ShiftRepository;
+import com.samang.pos.pos_system.service.KhqrService;
+import com.samang.pos.pos_system.service.SaleService;
+import com.samang.pos.pos_system.service.SettingsService;
 import com.samang.pos.pos_system.util.DateRange;
+import com.samang.pos.pos_system.util.Money;
+import com.samang.pos.pos_system.util.Texts;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import com.samang.pos.pos_system.service.SaleService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class SaleServiceImpl implements SaleService {
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-
-    private final ProductRepository productRepository;
     private final SaleRepository saleRepository;
     private final SaleDetailRepository saleDetailRepository;
-    private final RefundRepository refundRepository;
     private final CustomerRepository customerRepository;
     private final ShiftRepository shiftRepository;
     private final SettingsService settingsService;
-    private final StockLedger stockLedger;
+    private final StockKeeper stock;
+    private final SerialKeeper serials;
+    private final Promotions promotions;
+    private final Branches branches;
+    private final ActivityLog activity;
     private final KhqrService khqrService;
+    private final SaleTotals totals;
+    private final SaleViews views;
 
     @Override
     @Transactional
-    public SaleResponseDTO sell(SaleDTO saleDTO, AppUser cashier) {
-        if (saleDTO.getProductSold() == null || saleDTO.getProductSold().isEmpty()) {
+    public SaleResponseDTO sell(SaleDTO dto, AppUser cashier) {
+        String clientId = Texts.blankToNull(dto.getClientId());
+        Sale already = clientId == null ? null : saleRepository.findByClientId(clientId).orElse(null);
+        if (already != null) {
+            if (!already.getCashier().getId().equals(cashier.getId())) {
+                throw new BadRequestException("This sale was already sent by someone else");
+            }
+            return views.receipt(already);
+        }
+        if (dto.getProductSold() == null || dto.getProductSold().isEmpty()) {
             throw new BadRequestException("A sale needs at least one product");
         }
-        LocalDateTime saleDate = saleDateFor(saleDTO, cashier);
-        Customer customer = saleDTO.getCustomerId() == null ? null
-                : customerRepository.findById(saleDTO.getCustomerId())
-                        .orElseThrow(() -> new ResponeNotFoundException("Customer", saleDTO.getCustomerId()));
+        LocalDateTime saleDate = saleDateFor(dto, cashier);
+        Customer customer = dto.getCustomerId() == null ? null
+                : customerRepository.findById(dto.getCustomerId())
+                        .orElseThrow(() -> new ResponeNotFoundException("Customer", dto.getCustomerId()));
+        Branch branch = branches.of(cashier);
 
-        // Combine lines for the same product so the stock check sees the real total.
-        Map<Long, Integer> unitsByProduct = new LinkedHashMap<>();
-        for (ProductSoldDTO ps : saleDTO.getProductSold()) {
+        Map<Long, Line> lines = combine(dto.getProductSold());
+        Map<Long, Product> products = stock.lock(lines.keySet());
+        // Validate everything before changing anything.
+        lines.forEach((productId, line) -> check(productId, products.get(productId), line, branch, dto));
+
+        Sale sale = new Sale();
+        sale.setSaleDate(saleDate);
+        sale.setCashier(cashier);
+        sale.setCustomer(customer);
+        sale.setBranch(branch);
+        sale.setClientId(clientId);
+        sale.setExchangeOfSaleId(dto.getExchangeOfSaleId());
+        sale.setStatus(SaleStatus.COMPLETED);
+        sale.setRefundedAmount(BigDecimal.ZERO.setScale(2));
+        // A sale recorded for an earlier time wasn't taken at today's till, so it stays out of the cash drawer count,
+        // unless it was made offline during this shift.
+        shiftRepository.findFirstByCashierIdAndClosedAtIsNull(cashier.getId())
+                .filter(shift -> dto.getSaleDate() == null || (dto.isOffline() && !saleDate.isBefore(shift.getOpenedAt())))
+                .ifPresent(sale::setShift);
+
+        List<Promotion> running = dto.getFixedPrices() != null ? List.of()
+                // The till charged that day's promotion price.
+                : promotions.running(dto.isOffline() ? saleDate.toLocalDate() : LocalDateTime.now().toLocalDate());
+        BigDecimal beforeDiscounts = BigDecimal.ZERO;
+        BigDecimal lineDiscounts = BigDecimal.ZERO;
+        for (Map.Entry<Long, Line> entry : lines.entrySet()) {
+            Line line = entry.getValue();
+            SaleDetail detail = detail(products.get(entry.getKey()), line, running, dto, saleDate);
+            sale.addDetail(detail);
+            beforeDiscounts = beforeDiscounts.add(detail.getAmount()).add(line.discount);
+            lineDiscounts = lineDiscounts.add(line.discount);
+        }
+        List<KhqrPayment> khqrs = totals.apply(sale, beforeDiscounts, lineDiscounts, dto, settingsService.current());
+
+        Sale saved = saleRepository.save(sale);
+        khqrs.forEach(khqr -> khqrService.attach(khqr, saved));
+        takeFromStock(saved);
+        record(saved, dto);
+        return views.receipt(saved);
+    }
+
+    /** Can this be sold here, now, in this quantity? Also settles which IMEI numbers go with the line. */
+    private void check(Long productId, Product product, Line line, Branch branch, SaleDTO dto) {
+        if (product == null) {
+            throw new ResponeNotFoundException("Product", productId);
+        }
+        if (!product.isActive() && !dto.isFromOrder()) {
+            throw new BadRequestException("Product [%s] is discontinued".formatted(product.getName()));
+        }
+        if (product.getSalePrice() == null && fixedPrice(dto, productId) == null) {
+            throw new BadRequestException("Product [%s] has no sale price".formatted(product.getName()));
+        }
+        int available = stock.units(product, branch);
+        if (available < line.units) {
+            throw new BadRequestException("Product [%s] not enough in stock (available %d, requested %d)"
+                    .formatted(product.getName(), available, line.units));
+        }
+        line.serials = serials.forSale(product, line.units, line.serials, branch);
+    }
+
+    /** One line of the receipt: the price after any promotion, less the line's own discount. */
+    private static SaleDetail detail(Product product, Line line, List<Promotion> running, SaleDTO dto, LocalDateTime saleDate) {
+        BigDecimal units = BigDecimal.valueOf(line.units);
+        BigDecimal fixed = fixedPrice(dto, product.getId());
+        BigDecimal price = fixed != null ? fixed : product.getSalePrice();
+        Promotion promotion = Promotions.best(running, product).orElse(null);
+        BigDecimal amount = (promotion == null ? price : Promotions.price(price, promotion)).multiply(units);
+        if (line.discount.compareTo(amount) > 0) {
+            throw new BadRequestException("The discount on %s is more than its price".formatted(product.getName()));
+        }
+
+        SaleDetail detail = new SaleDetail();
+        detail.setProduct(product);
+        detail.setUnit(line.units);
+        detail.setAmount(amount.subtract(line.discount));
+        detail.setDiscountAmount(line.discount);
+        detail.setPromotionAmount(Money.usd(price.multiply(units).subtract(amount)));
+        detail.setPromotionName(promotion == null ? null : promotion.getName());
+        detail.setSerials(SerialKeeper.join(line.serials));
+        if (product.getWarrantyMonths() != null && product.getWarrantyMonths() > 0) {
+            detail.setWarrantyUntil(saleDate.toLocalDate().plusMonths(product.getWarrantyMonths()));
+        }
+        return detail;
+    }
+
+    private void takeFromStock(Sale sale) {
+        for (SaleDetail detail : sale.getDetails()) {
+            Product product = detail.getProduct();
+            stock.change(product, sale.getBranch(), -detail.getUnit(), MovementType.SOLD, sale.getCashier(), null, sale.getId());
+            serials.sold(product, SerialKeeper.split(detail.getSerials()), sale, sale.getBranch(), detail.getWarrantyUntil());
+        }
+    }
+
+    private void record(Sale sale, SaleDTO dto) {
+        if (sale.getDiscountApprovedBy() != null) {
+            activity.record("DISCOUNT_APPROVED", "Sale #%d: approved by %s"
+                    .formatted(sale.getId(), Texts.nameOf(sale.getDiscountApprovedBy())));
+        }
+        if (dto.isOffline()) {
+            activity.record("OFFLINE_SALE", "Sale #%d made offline at %s".formatted(sale.getId(), sale.getSaleDate()));
+        }
+    }
+
+    /** Everything asked for of one product: lines for the same product are added up, so checks see the real total. */
+    private static final class Line {
+        private int units;
+        private BigDecimal discount = BigDecimal.ZERO.setScale(2);
+        private List<String> serials = new ArrayList<>();
+    }
+
+    private static Map<Long, Line> combine(List<ProductSoldDTO> sold) {
+        Map<Long, Line> lines = new LinkedHashMap<>();
+        for (ProductSoldDTO ps : sold) {
             if (ps.getProductId() == null) {
                 throw new BadRequestException("Product id can not be null");
             }
             if (ps.getNumberOfUnit() == null || ps.getNumberOfUnit() < 1) {
                 throw new BadRequestException("Number of unit must be at least 1");
             }
-            unitsByProduct.merge(ps.getProductId(), ps.getNumberOfUnit(), Integer::sum);
-        }
-
-        Map<Long, Product> products = productRepository.findAllByIdForUpdate(unitsByProduct.keySet()).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
-
-        // Validate everything before changing anything.
-        unitsByProduct.forEach((productId, units) -> {
-            Product product = products.get(productId);
-            if (product == null) {
-                throw new ResponeNotFoundException("Product", productId);
+            Line line = lines.computeIfAbsent(ps.getProductId(), id -> new Line());
+            line.units += ps.getNumberOfUnit();
+            if (ps.getSerials() != null) line.serials.addAll(ps.getSerials());
+            if (ps.getDiscountAmount() != null) {
+                if (ps.getDiscountAmount().signum() < 0) {
+                    throw new BadRequestException("Discount can not be negative");
+                }
+                line.discount = line.discount.add(Money.usd(ps.getDiscountAmount()));
             }
-            if (product.getSalePrice() == null) {
-                throw new BadRequestException("Product [%s] has no sale price".formatted(product.getName()));
-            }
-            int available = product.getAvailableUnit() == null ? 0 : product.getAvailableUnit();
-            if (available < units) {
-                throw new ApiException(HttpStatus.BAD_REQUEST,
-                        "Product [%s] not enough in stock (available %d, requested %d)"
-                                .formatted(product.getName(), available, units));
-            }
-        });
-
-        Sale sale = new Sale();
-        sale.setSaleDate(saleDate);
-        sale.setCashier(cashier);
-        sale.setCustomer(customer);
-        sale.setStatus(SaleStatus.COMPLETED);
-        sale.setRefundedAmount(BigDecimal.ZERO.setScale(2));
-        // A sale recorded for an earlier time wasn't taken at today's till, so it stays out of the cash drawer count.
-        if (saleDTO.getSaleDate() == null) {
-            shiftRepository.findFirstByCashierIdAndClosedAtIsNull(cashier.getId()).ifPresent(sale::setShift);
         }
+        return lines;
+    }
 
-        BigDecimal subtotal = BigDecimal.ZERO;
-        for (Map.Entry<Long, Integer> entry : unitsByProduct.entrySet()) {
-            Product product = products.get(entry.getKey());
-            int units = entry.getValue();
-
-            product.setAvailableUnit(product.getAvailableUnit() - units);
-
-            SaleDetail detail = new SaleDetail();
-            detail.setProduct(product);
-            detail.setUnit(units);
-            detail.setAmount(product.getSalePrice().multiply(BigDecimal.valueOf(units)));
-            sale.addDetail(detail);
-
-            subtotal = subtotal.add(detail.getAmount());
-        }
-        applyTotals(sale, subtotal, saleDTO, settingsService.current());
-        KhqrPayment khqr = null;
-        if (saleDTO.getKhqrPaymentId() != null) {
-            if (sale.getPaymentMethod() != PaymentMethod.QR) {
-                throw new BadRequestException("A KHQR payment can only pay for a QR sale");
-            }
-            khqr = khqrService.claimForSale(saleDTO.getKhqrPaymentId(), sale.getTotalAmount());
-        }
-
-        Sale saved = saleRepository.save(sale);
-        if (khqr != null) {
-            khqrService.attach(khqr, saved);
-        }
-        for (SaleDetail detail : saved.getDetails()) {
-            stockLedger.record(detail.getProduct(), MovementType.SOLD, -detail.getUnit(), cashier, null, saved.getId());
-        }
-        return toResponse(saved);
+    private static BigDecimal fixedPrice(SaleDTO dto, Long productId) {
+        return dto.getFixedPrices() == null ? null : dto.getFixedPrices().get(productId);
     }
 
     /**
      * A sale is dated now, unless an admin records it for an earlier time (e.g. one written on paper
-     * while the till was down). Cashiers can't move sales between days, and no sale is dated in the future.
+     * while the till was down) or the till made it offline in the last week. No sale is dated in the future.
      */
     private static LocalDateTime saleDateFor(SaleDTO dto, AppUser cashier) {
         LocalDateTime now = LocalDateTime.now();
         if (dto.getSaleDate() == null) {
             return now;
+        }
+        if (dto.isOffline() && !dto.getSaleDate().isBefore(now.minusDays(7))) {
+            // The till's clock may run a little ahead.
+            return dto.getSaleDate().isAfter(now) ? now : dto.getSaleDate();
         }
         if (cashier.getRole() != Role.ADMIN) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only an admin can record a sale for another time");
@@ -174,77 +241,6 @@ public class SaleServiceImpl implements SaleService {
         return dto.getSaleDate();
     }
 
-    /**
-     * Works out discount, tax, total, payment and change. Throws before anything is saved if the numbers don't add up.
-     * Cash can be dollars, riel or both; change is worked out in dollars and also shown in riel.
-     */
-    private void applyTotals(Sale sale, BigDecimal subtotal, SaleDTO dto, StoreSettings settings) {
-        if (dto.getDiscountAmount() != null && dto.getDiscountPercent() != null) {
-            throw new BadRequestException("Give either a discount amount or a discount percent, not both");
-        }
-        BigDecimal discount = BigDecimal.ZERO;
-        if (dto.getDiscountAmount() != null) {
-            discount = dto.getDiscountAmount();
-        } else if (dto.getDiscountPercent() != null) {
-            discount = subtotal.multiply(dto.getDiscountPercent()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-        }
-        discount = money(discount);
-        if (discount.compareTo(subtotal) > 0) {
-            throw new BadRequestException("Discount (%s) can not be more than the subtotal (%s)".formatted(discount, money(subtotal)));
-        }
-        BigDecimal taxRate = settings.getTaxRate() == null ? BigDecimal.ZERO : settings.getTaxRate();
-        BigDecimal afterDiscount = subtotal.subtract(discount);
-        BigDecimal tax = money(afterDiscount.multiply(taxRate).divide(HUNDRED, 2, RoundingMode.HALF_UP));
-        BigDecimal total = money(afterDiscount.add(tax));
-        BigDecimal rate = settings.getExchangeRate();
-
-        PaymentMethod method = dto.getPaymentMethod() != null ? dto.getPaymentMethod() : PaymentMethod.CASH;
-        BigDecimal paid;
-        BigDecimal paidKhr = null;
-        if (method == PaymentMethod.CASH) {
-            if (dto.getAmountPaid() == null && dto.getAmountPaidKhr() == null) {
-                throw new BadRequestException("Amount paid is required for cash payment");
-            }
-            BigDecimal usd = money(dto.getAmountPaid() == null ? BigDecimal.ZERO : dto.getAmountPaid());
-            if (dto.getAmountPaidKhr() != null && dto.getAmountPaidKhr().signum() > 0) {
-                if (rate == null || rate.signum() <= 0) {
-                    throw new BadRequestException("Set the riel exchange rate in Settings before taking riel");
-                }
-                paidKhr = dto.getAmountPaidKhr().setScale(0, RoundingMode.HALF_UP);
-                // Compared in riel, rounded to 100: a $10.01 total is settled by 41,000 riel at 4,100.
-                BigDecimal paidInRiel = usd.multiply(rate).add(paidKhr);
-                BigDecimal totalKhr = Money.khr(total, rate);
-                if (paidInRiel.compareTo(totalKhr) < 0) {
-                    throw new BadRequestException("Paid $%s and %,d riel, which is less than the total of $%s (%,d riel)"
-                            .formatted(usd, paidKhr.longValue(), total, totalKhr.longValue()));
-                }
-                paid = usd.add(Money.khrToUsd(paidKhr, rate)).max(total);
-            } else {
-                paid = usd;
-                if (paid.compareTo(total) < 0) {
-                    throw new BadRequestException("Amount paid (%s) is less than the total (%s)".formatted(paid, total));
-                }
-            }
-        } else {
-            paid = total;
-        }
-
-        sale.setSubtotal(money(subtotal));
-        sale.setDiscountAmount(discount);
-        sale.setTaxRate(taxRate.setScale(2, RoundingMode.HALF_UP));
-        sale.setTaxAmount(tax);
-        sale.setExchangeRate(rate);
-        sale.setAmountPaidKhr(paidKhr);
-        sale.setTotalAmount(total);
-        sale.setPaymentMethod(method);
-        sale.setAmountPaid(paid);
-        sale.setChangeAmount(paid.subtract(total));
-    }
-
-    private static BigDecimal money(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP);
-    }
-
     @Override
     @Transactional(readOnly = true)
     public SaleResponseDTO getById(Long saleId, AppUser viewer) {
@@ -252,7 +248,7 @@ public class SaleServiceImpl implements SaleService {
                 .filter(s -> viewer.getRole() == Role.ADMIN
                         || (s.getCashier() != null && s.getCashier().getId().equals(viewer.getId())))
                 .orElseThrow(() -> new ResponeNotFoundException("Sale", saleId));
-        return toResponse(sale);
+        return views.receipt(sale);
     }
 
     @Override
@@ -287,67 +283,6 @@ public class SaleServiceImpl implements SaleService {
                 units.put((Long) row[0], ((Number) row[1]).longValue());
             }
         }
-        return page.map(s -> new SaleSummaryDTO(s.getId(), s.getSaleDate(), displayName(s.getCashier()),
-                units.getOrDefault(s.getId(), 0L), s.getTotalAmount(), s.getPaymentMethod(), statusOf(s),
-                money(s.getRefundedAmount() == null ? BigDecimal.ZERO : s.getRefundedAmount()),
-                s.getCustomer() == null ? null : s.getCustomer().getName()));
-    }
-
-    static String displayName(AppUser user) {
-        if (user == null) return null;
-        return user.getFullName() != null ? user.getFullName() : user.getUsername();
-    }
-
-    /** Sales made before refunds existed have no status: they are complete. */
-    private static SaleStatus statusOf(Sale sale) {
-        return sale.getStatus() == null ? SaleStatus.COMPLETED : sale.getStatus();
-    }
-
-    private static RefundDTO toRefundDTO(Refund r) {
-        return new RefundDTO(r.getId(), r.getRefundDate(), r.getKind(), r.getReason(), displayName(r.getUser()),
-                r.getAmount(), r.getTaxAmount(),
-                r.getDetails().stream()
-                        .map(d -> new RefundItemDTO(d.getProduct().getId(), d.getProduct().getName(), d.getUnit(), d.getAmount()))
-                        .toList());
-    }
-
-    private SaleResponseDTO toResponse(Sale sale) {
-        List<SaleItemResponseDTO> items = sale.getDetails().stream()
-                .map(d -> new SaleItemResponseDTO(
-                        d.getProduct().getId(),
-                        d.getProduct().getName(),
-                        d.getUnit(),
-                        d.getAmount().divide(BigDecimal.valueOf(d.getUnit()), 2, RoundingMode.HALF_UP),
-                        d.getAmount(),
-                        d.getProduct().getImagePath()))
-                .toList();
-        BigDecimal rate = sale.getExchangeRate();
-        Customer customer = sale.getCustomer();
-        return SaleResponseDTO.builder()
-                .saleId(sale.getId())
-                .saleDate(sale.getSaleDate())
-                .cashierName(displayName(sale.getCashier()))
-                .items(items)
-                .subtotal(sale.getSubtotal())
-                .discountAmount(sale.getDiscountAmount())
-                .totalAmount(sale.getTotalAmount())
-                .paymentMethod(sale.getPaymentMethod())
-                .amountPaid(sale.getAmountPaid())
-                .changeAmount(sale.getChangeAmount())
-                .status(statusOf(sale))
-                .taxRate(sale.getTaxRate() == null ? BigDecimal.ZERO.setScale(2) : sale.getTaxRate())
-                .taxAmount(money(sale.getTaxAmount() == null ? BigDecimal.ZERO : sale.getTaxAmount()))
-                .exchangeRate(rate)
-                .totalKhr(Money.khr(sale.getTotalAmount(), rate))
-                .amountPaidKhr(sale.getAmountPaidKhr())
-                .changeKhr(Money.khr(sale.getChangeAmount(), rate))
-                .customerId(customer == null ? null : customer.getId())
-                .customerName(customer == null ? null : customer.getName())
-                .customerPhone(customer == null ? null : customer.getPhone())
-                .refundedAmount(money(sale.getRefundedAmount() == null ? BigDecimal.ZERO : sale.getRefundedAmount()))
-                .refunds(sale.getId() == null ? List.of()
-                        : refundRepository.findBySaleIdOrderByRefundDateAscIdAsc(sale.getId()).stream()
-                                .map(SaleServiceImpl::toRefundDTO).toList())
-                .build();
+        return page.map(s -> SaleViews.summary(s, units.getOrDefault(s.getId(), 0L)));
     }
 }

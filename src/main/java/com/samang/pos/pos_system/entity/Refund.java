@@ -65,6 +65,19 @@ public class Refund {
     @Column(name = "amount", nullable = false)
     private BigDecimal amount;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "method", length = 20)
+    private PaymentMethod method;
+
+    @Column(name = "cash_amount")
+    private BigDecimal cashAmount;
+
+    @Column(name = "points_taken")
+    private Integer pointsTaken;
+
+    @Column(name = "points_returned")
+    private Integer pointsReturned;
+
     @Column(name = "tax_amount")
     private BigDecimal taxAmount;
 

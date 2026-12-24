@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.service;
 
+import com.samang.pos.pos_system.entity.OrderPayment;
 import com.samang.pos.pos_system.dto.SaleResponseDTO;
 import com.samang.pos.pos_system.dto.shop.CompleteOrderDTO;
 import com.samang.pos.pos_system.dto.shop.OrderStatusDTO;
@@ -134,7 +135,7 @@ public class OnlineOrderIntegrationTest {
         Product p = product(5, "10.00");
 
         assertThatThrownBy(() -> orderService.place(new ShopOrderRequestDTO("Dara", phone(), null,
-                List.of(new ShopOrderRequestDTO.Line(p.getId(), 1)), com.samang.pos.pos_system.entity.OrderPayment.KHQR)))
+                List.of(new ShopOrderRequestDTO.Line(p.getId(), 1)), OrderPayment.KHQR)))
                 .hasMessageContaining("KHQR isn't available");
     }
 

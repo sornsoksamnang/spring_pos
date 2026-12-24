@@ -32,6 +32,12 @@ public class Shift {
     @JoinColumn(name = "cashier_id")
     private AppUser cashier;
 
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     @Column(name = "opened_at", nullable = false)
     private LocalDateTime openedAt;
 

@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.service;
 
+import com.samang.pos.pos_system.dto.shop.OrderRefundRequestDTO;
 import com.samang.pos.pos_system.dto.SaleResponseDTO;
 import com.samang.pos.pos_system.dto.shop.CompleteOrderDTO;
 import com.samang.pos.pos_system.dto.shop.OrderDTO;
@@ -37,6 +38,9 @@ public interface OrderService {
 
     /** Confirm, mark ready or cancel. Completing goes through {@link #complete}. */
     OrderDTO setStatus(Long orderId, OrderStatusDTO change);
+
+    /** Records that a cancelled order's KHQR payment was given back; cash comes out of the user's open drawer. */
+    OrderDTO refund(Long orderId, OrderRefundRequestDTO request, AppUser user);
 
     /** Rings the order up as a sale by this user and closes it; returns the receipt. */
     SaleResponseDTO complete(Long orderId, CompleteOrderDTO payment, AppUser user);

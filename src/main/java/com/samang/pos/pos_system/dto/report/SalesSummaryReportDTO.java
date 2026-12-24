@@ -14,6 +14,7 @@ import java.util.Map;
  * @param refunds          money given back in the range (voids are left out, as are the sales they cancel)
  * @param costOfGoods      estimated cost of what was sold, from the average import price of each product
  * @param grossProfit      revenue minus taxes minus costOfGoods
+ * @param netProfit        grossProfit minus expenses
  * @param unitsWithoutCost units sold of products that were never imported with a price: their cost counts as 0,
  *                         so profit is overstated when this is above 0
  */
@@ -32,5 +33,7 @@ public record SalesSummaryReportDTO(
         BigDecimal costOfGoods,
         BigDecimal grossProfit,
         long unitsWithoutCost,
-        Map<PaymentMethod, BigDecimal> revenueByPaymentMethod) {
+        Map<PaymentMethod, BigDecimal> revenueByPaymentMethod,
+        BigDecimal expenses,
+        BigDecimal netProfit) {
 }

@@ -8,5 +8,5 @@ import java.time.LocalDateTime;
  * @param totalSpent what those sales came to after refunds
  */
 public record CustomerDTO(Long id, String name, String phone, LocalDateTime createdAt,
-                          long visits, BigDecimal totalSpent, LocalDateTime lastVisit) {
+                          long visits, BigDecimal totalSpent, LocalDateTime lastVisit, int points) {
 }

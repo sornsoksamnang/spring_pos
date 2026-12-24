@@ -56,12 +56,16 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // admin only
-                        .requestMatchers("/users/**", "/reports/**", "/exports/**").hasRole("ADMIN")
+                        .requestMatchers("/users/**", "/reports/**", "/exports/**", "/promotions/**", "/suppliers/**",
+                                "/purchase-orders/**", "/expenses/**", "/activity/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/products/*/movements").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/sales/*/refunds", "/sales/*/void", "/shifts/*/close").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/sales/*/refunds", "/sales/*/refund-quote", "/sales/*/exchange", "/sales/*/void", "/orders/*/refund").hasRole("ADMIN")
+                        // your own drawer first: "/shifts/*/close" would also match it
+                        .requestMatchers(HttpMethod.POST, "/shifts/current/close").hasAnyRole("ADMIN", "CASHIER")
+                        .requestMatchers(HttpMethod.POST, "/shifts/*/close").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/settings", "/customers/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/brands/**", "/models/**", "/products/**", "/colors/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/brands/**", "/models/**", "/products/**", "/colors/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/brands/**", "/models/**", "/products/**", "/colors/**", "/branches/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/branches/**", "/brands/**", "/models/**", "/products/**", "/colors/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/**").hasRole("ADMIN")
 
                         // staff signed in: browse catalogue, sell, see receipts, own account and shift, add customers.

@@ -9,6 +9,6 @@ import java.time.LocalDateTime;
  */
 public record ShiftDTO(Long id, Long cashierId, String cashierName, LocalDateTime openedAt, LocalDateTime closedAt,
                        BigDecimal openingCash, long numberOfSales, BigDecimal salesTotal, BigDecimal cashSales,
-                       BigDecimal cashRefunds, BigDecimal expectedCash, BigDecimal countedUsd, BigDecimal countedKhr,
+                       BigDecimal cashRefunds, BigDecimal cashIn, BigDecimal cashOut, BigDecimal expectedCash, BigDecimal countedUsd, BigDecimal countedKhr,
                        BigDecimal countedCash, BigDecimal difference, BigDecimal exchangeRate, String note) {
 }

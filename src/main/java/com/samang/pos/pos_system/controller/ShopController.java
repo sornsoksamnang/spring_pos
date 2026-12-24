@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.controller;
 
+import com.samang.pos.pos_system.serviceImpl.ProductViews;
 import com.samang.pos.pos_system.dto.KhqrDTO;
 import com.samang.pos.pos_system.dto.PageDTO;
 import com.samang.pos.pos_system.dto.ProductListDTO;
@@ -43,6 +44,7 @@ public class ShopController {
     private final OrderService orderService;
     private final ProductRepository productRepository;
     private final KhqrService khqrService;
+    private final ProductViews views;
 
     @GetMapping("info")
     public ResponseEntity<ShopInfoDTO> info() {
@@ -78,23 +80,23 @@ public class ShopController {
             @RequestParam(name = Pagination.PAGE_NUMBER, defaultValue = "1") int page,
             @RequestParam(name = Pagination.PAGE_LIMIT, defaultValue = "24") int limit) {
         ShopFilter filter = new ShopFilter(q, brand, color, minPrice, maxPrice, inStock, sort);
-        return ResponseEntity.ok(new PageDTO(productService
-                .searchForShop(filter, Pagination.getPageable(page, Math.min(limit, 48)))
+        return ResponseEntity.ok(new PageDTO(views.forShop(productService
+                .searchForShop(filter, Pagination.getPageable(page, Math.min(limit, 48))))
                 .map(ShopProductDTO::from)));
     }
 
     @GetMapping("products/{productId}/variants")
     public ResponseEntity<List<ShopProductDTO>> variants(@PathVariable("productId") Long productId) {
-        return ResponseEntity.ok(productService.shopVariants(productId).stream().map(ShopProductDTO::from).toList());
+        return ResponseEntity.ok(views.forShop(productService.shopVariants(productId)).stream().map(ShopProductDTO::from).toList());
     }
 
     @GetMapping("products/{productId}")
     public ResponseEntity<ShopProductDTO> product(@PathVariable("productId") Long productId) {
         ProductListDTO product = ProductListDTO.from(productService.getById(productId));
-        if (product.salePrice() == null) {
+        if (product.salePrice() == null || !product.active()) {
             throw new ResponeNotFoundException("Product", productId);
         }
-        return ResponseEntity.ok(ShopProductDTO.from(product));
+        return ResponseEntity.ok(ShopProductDTO.from(views.forShop(List.of(product)).get(0)));
     }
 
     @PostMapping("orders")

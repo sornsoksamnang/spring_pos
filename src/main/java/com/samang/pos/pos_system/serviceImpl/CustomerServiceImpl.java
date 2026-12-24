@@ -105,6 +105,6 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     private static CustomerDTO toDTO(Customer c, Stats s) {
-        return new CustomerDTO(c.getId(), c.getName(), c.getPhone(), c.getCreatedAt(), s.visits(), s.spent(), s.lastVisit());
+        return new CustomerDTO(c.getId(), c.getName(), c.getPhone(), c.getCreatedAt(), s.visits(), s.spent(), s.lastVisit(), c.getPoints());
     }
 }

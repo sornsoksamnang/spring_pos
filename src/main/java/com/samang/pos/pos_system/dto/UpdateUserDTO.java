@@ -10,5 +10,8 @@ public class UpdateUserDTO {
     @Size(max = 100)
     private String fullName;
     private Role role;
+
+    /** The branch they work in. */
+    private Long branchId;
     private Boolean enabled;
 }

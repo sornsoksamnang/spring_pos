@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.entity;
 
+import lombok.EqualsAndHashCode;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.ToString;
@@ -32,6 +33,12 @@ public class AppUser {
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

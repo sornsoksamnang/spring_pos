@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.entity;
 
+import java.time.LocalDate;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -25,6 +26,21 @@ public class SaleDetail {
 
     @Column(name = "sale_amount")
     private BigDecimal amount;
+
+    @Column(name = "discount_amount")
+    private BigDecimal discountAmount;
+
+    @Column(name = "promotion_amount")
+    private BigDecimal promotionAmount;
+
+    @Column(name = "promotion_name", length = 100)
+    private String promotionName;
+
+    @Column(name = "serials", length = 4000)
+    private String serials;
+
+    @Column(name = "warranty_until")
+    private LocalDate warrantyUntil;
 
     @Column
     private Integer unit;

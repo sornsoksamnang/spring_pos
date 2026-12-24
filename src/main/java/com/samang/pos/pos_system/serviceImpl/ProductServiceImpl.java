@@ -1,5 +1,10 @@
 package com.samang.pos.pos_system.serviceImpl;
 
+import java.util.Comparator;
+import com.samang.pos.pos_system.repository.PurchaseOrderRepository;
+import com.samang.pos.pos_system.repository.SupplierRepository;
+import com.samang.pos.pos_system.entity.StockMovement;
+import com.samang.pos.pos_system.entity.Branch;
 import com.samang.pos.pos_system.dto.NewProductDTO;
 import com.samang.pos.pos_system.dto.shop.ShopFilter;
 import com.samang.pos.pos_system.dto.ProductImportDTO;
@@ -47,7 +52,12 @@ public class ProductServiceImpl implements ProductService {
     private final ProductImportHistoryRepository productImportHistoryRepository;
     private final ProductMapper productMapper;
     private final StockMovementRepository stockMovementRepository;
-    private final StockLedger stockLedger;
+    private final StockKeeper stock;
+    private final SerialKeeper serials;
+    private final Branches branches;
+    private final ActivityLog activity;
+    private final SupplierRepository supplierRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final BrandRepository brandRepository;
     private final ModelRepository modelRepository;
     private final ColorRepository colorRepository;
@@ -181,6 +191,12 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
+    public ProductImportHistory importProduct(ProductImportDTO productImportDTO) {
+        return importProduct(productImportDTO, null);
+    }
+
+    @Override
+    @Transactional
     public ProductImportHistory importProduct(ProductImportDTO productImportDTO, AppUser user) {
         if (productImportDTO.getProductId() == null) {
             throw new BadRequestException("Product id can not be null");
@@ -190,17 +206,23 @@ public class ProductServiceImpl implements ProductService {
         }
         //save product
         //get and reuse product
-        Product product = getById(productImportDTO.getProductId());
-        Integer availableUnit = (product.getAvailableUnit() != null ? product.getAvailableUnit() : 0)
-                + productImportDTO.getImportUnit();
-        product.setAvailableUnit(availableUnit);
-        productRepository.save(product);
-        //save product history
-        ProductImportHistory productImportHistory = productMapper.productImportHistory(productImportDTO, product);
-        ProductImportHistory saved = productImportHistoryRepository.save(productImportHistory);
-        stockLedger.record(product, MovementType.RECEIVED, productImportDTO.getImportUnit(), user,
-                productImportDTO.getImportPrice() == null ? null : "Cost " + productImportDTO.getImportPrice().toPlainString() + " each",
-                saved.getId());
+        Product product = stock.lockOne(productImportDTO.getProductId());
+        Branch branch = branches.of(user);
+        ProductImportHistory history = productMapper.productImportHistory(productImportDTO, product);
+        history.setBranch(branch);
+        if (productImportDTO.getSupplierId() != null) {
+            history.setSupplier(supplierRepository.findById(productImportDTO.getSupplierId())
+                    .orElseThrow(() -> new ResponeNotFoundException("Supplier", productImportDTO.getSupplierId())));
+        }
+        if (productImportDTO.getPurchaseOrderId() != null) {
+            history.setPurchaseOrder(purchaseOrderRepository.getReferenceById(productImportDTO.getPurchaseOrderId()));
+        }
+        ProductImportHistory saved = productImportHistoryRepository.save(history);
+        String cost = productImportDTO.getImportPrice() == null ? null : "Cost " + productImportDTO.getImportPrice().toPlainString() + " each";
+        String from = history.getSupplier() == null ? null : "From " + history.getSupplier().getName();
+        stock.change(product, branch, productImportDTO.getImportUnit(), MovementType.RECEIVED, user,
+                cost == null ? from : from == null ? cost : from + ". " + cost, saved.getId());
+        serials.add(product, productImportDTO.getSerials(), branch);
         return saved;
     }
 
@@ -217,6 +239,15 @@ public class ProductServiceImpl implements ProductService {
     public ProductListDTO setBarcode(Long productId, String barcode) {
         Product product = getById(productId);
         product.setBarcode(checkBarcode(barcode, productId));
+        return ProductListDTO.from(productRepository.save(product));
+    }
+
+    @Override
+    @Transactional
+    public ProductListDTO setActive(Long productId, boolean active) {
+        Product product = getById(productId);
+        product.setActive(active);
+        activity.record(active ? "PRODUCT_ON_SALE" : "PRODUCT_DISCONTINUED", product.getName());
         return ProductListDTO.from(productRepository.save(product));
     }
 
@@ -240,16 +271,16 @@ public class ProductServiceImpl implements ProductService {
         if (dto.quantity() == 0) {
             throw new BadRequestException("Quantity can not be 0");
         }
-        Product product = productRepository.findAllByIdForUpdate(List.of(productId)).stream().findFirst()
-                .orElseThrow(() -> new ResponeNotFoundException("Product", productId));
-        int stock = product.getAvailableUnit() == null ? 0 : product.getAvailableUnit();
-        if (stock + dto.quantity() < 0) {
-            throw new BadRequestException("Only %d of %s in stock, so you can't take away %d"
-                    .formatted(stock, product.getName(), -dto.quantity()));
+        Product product = stock.lockOne(productId);
+        Branch branch = branches.of(user);
+        StockMovement movement = stock.change(product, branch, dto.quantity(), MovementType.ADJUSTED, user, dto.reason().trim(), null);
+        if (dto.quantity() > 0) {
+            serials.add(product, dto.serials(), branch);
+        } else {
+            serials.takenAway(product, dto.serials(), branch, null);
         }
-        product.setAvailableUnit(stock + dto.quantity());
-        productRepository.save(product);
-        return StockLedger.toDTO(stockLedger.record(product, MovementType.ADJUSTED, dto.quantity(), user, dto.reason().trim(), null));
+        activity.record("STOCK_CORRECTED", "%s: %+d, %s".formatted(product.getName(), dto.quantity(), dto.reason().trim()));
+        return StockLedger.toDTO(movement);
     }
 
     @Override
@@ -260,27 +291,29 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public void setSalePrice(Long productId, BigDecimal price) {
         Product product = getById(productId);
+        activity.record("PRICE_CHANGED", "%s: %s to %s".formatted(product.getName(), product.getSalePrice(), price));
         product.setSalePrice(price);
         productRepository.save(product);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ProductListDTO> search(String query, boolean inStockOnly, Pageable pageable) {
-        return find(query, inStockOnly, false, pageable);
+    public Page<ProductListDTO> search(String query, boolean inStockOnly, boolean withDiscontinued, Pageable pageable) {
+        return find(query, inStockOnly, false, !withDiscontinued, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ProductListDTO> searchForShop(String query, Pageable pageable) {
-        return find(query, false, true, pageable);
+        return find(query, false, true, true, pageable);
     }
 
     @Override
     public Page<ProductListDTO> searchForShop(ShopFilter filter, Pageable pageable) {
-        Specification<Product> spec = matching(filter.q(), filter.inStock(), true).and((root, q, cb) -> {
+        Specification<Product> spec = matching(filter.q(), filter.inStock(), true, true).and((root, q, cb) -> {
             List<Predicate> where = new ArrayList<>();
             if (filter.brand() != null && !filter.brand().isBlank()) {
                 where.add(cb.equal(cb.lower(root.join("model").join("brand").get("name")), filter.brand().trim().toLowerCase()));
@@ -313,18 +346,18 @@ public class ProductServiceImpl implements ProductService {
             return List.of(ProductListDTO.from(product));
         }
         return productRepository.findByModelId(product.getModel().getId()).stream()
-                .filter(p -> p.getSalePrice() != null)
-                .sorted(java.util.Comparator.comparing(p -> p.getColor() == null ? "" : p.getColor().getName()))
+                .filter(p -> p.getSalePrice() != null && p.isActive())
+                .sorted(Comparator.comparing(p -> p.getColor() == null ? "" : p.getColor().getName()))
                 .map(ProductListDTO::from)
                 .toList();
     }
 
-    private Page<ProductListDTO> find(String query, boolean inStockOnly, boolean pricedOnly, Pageable pageable) {
+    private Page<ProductListDTO> find(String query, boolean inStockOnly, boolean pricedOnly, boolean activeOnly, Pageable pageable) {
         Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("name"));
-        return productRepository.findAll(matching(query, inStockOnly, pricedOnly), sorted).map(ProductListDTO::from);
+        return productRepository.findAll(matching(query, inStockOnly, pricedOnly, activeOnly), sorted).map(ProductListDTO::from);
     }
 
-    private static Specification<Product> matching(String query, boolean inStockOnly, boolean pricedOnly) {
+    private static Specification<Product> matching(String query, boolean inStockOnly, boolean pricedOnly, boolean activeOnly) {
         return (root, q, cb) -> {
             List<Predicate> where = new ArrayList<>();
             List<Predicate> words = new ArrayList<>();
@@ -345,6 +378,9 @@ public class ProductServiceImpl implements ProductService {
             }
             if (inStockOnly) {
                 where.add(cb.greaterThan(root.get("availableUnit"), 0));
+            }
+            if (activeOnly) {
+                where.add(cb.isTrue(root.get("active")));
             }
             if (pricedOnly) {
                 where.add(cb.isNotNull(root.get("salePrice")));

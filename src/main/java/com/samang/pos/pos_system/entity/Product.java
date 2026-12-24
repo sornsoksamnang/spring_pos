@@ -37,6 +37,16 @@ public class Product {
     @JoinColumn(name = "color_id")
     private Color color;
 
+    /** False once discontinued: kept for its history, but not sold or shown in the shop. */
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "tracks_serial", nullable = false)
+    private boolean tracksSerial;
+
+    @Column(name = "warranty_months")
+    private Integer warrantyMonths;
+
     //set sale price
     @DecimalMin(value = "0.001", message = "Price must be greater then 0")
     @Column(name = "sale_price")

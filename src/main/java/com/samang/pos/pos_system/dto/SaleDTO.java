@@ -1,5 +1,10 @@
 package com.samang.pos.pos_system.dto;
 
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.ToString;
 import com.samang.pos.pos_system.entity.PaymentMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -47,4 +52,40 @@ public class SaleDTO {
      * It must be for exactly the sale's total and can pay for one sale only.
      */
     private Long khqrPaymentId;
+
+    /** Needed when a cashier's discount is over the limit in Settings. */
+    @Valid
+    @ToString.Exclude
+    private ApprovalDTO discountApproval;
+
+    /** Split payment: parts paid by card or QR. paymentMethod pays what is left. */
+    private List<@Valid PaymentPartDTO> otherPayments;
+
+    /** Customer points to spend on this sale. */
+    @Min(value = 0, message = "Points can not be negative")
+    private Integer redeemPoints;
+
+    /** A unique id made by the till. Sending the same sale again returns the first one instead of selling twice. */
+    @Size(max = 64)
+    private String clientId;
+
+    /** The sale was made while the till had no connection, at saleDate. */
+    private boolean offline;
+
+    /** The total the till showed; when given and different, nothing is sold. */
+    private BigDecimal expectedTotal;
+
+    /** Set by the server: order prices, by product id. */
+    @JsonIgnore
+    private Map<Long, BigDecimal> fixedPrices;
+
+    /** Set by the server in an exchange: value of the goods that came back, and their sale. */
+    @JsonIgnore
+    private BigDecimal exchangeCredit;
+    @JsonIgnore
+    private Long exchangeOfSaleId;
+
+    /** Set by the server for an order accepted earlier: a product discontinued since can still be handed over. */
+    @JsonIgnore
+    private boolean fromOrder;
 }

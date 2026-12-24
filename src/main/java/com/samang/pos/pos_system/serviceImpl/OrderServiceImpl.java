@@ -1,5 +1,12 @@
 package com.samang.pos.pos_system.serviceImpl;
 
+import com.samang.pos.pos_system.util.Texts;
+import java.time.LocalDateTime;
+import com.samang.pos.pos_system.service.ShiftService;
+import com.samang.pos.pos_system.entity.OrderRefundMethod;
+import com.samang.pos.pos_system.entity.CashMovementType;
+import com.samang.pos.pos_system.dto.shop.OrderRefundRequestDTO;
+import com.samang.pos.pos_system.dto.CashMovementRequestDTO;
 import com.samang.pos.pos_system.dto.ProductSoldDTO;
 import com.samang.pos.pos_system.dto.SaleDTO;
 import com.samang.pos.pos_system.dto.SaleResponseDTO;
@@ -77,6 +84,9 @@ public class OrderServiceImpl implements OrderService {
     private final SettingsService settingsService;
     private final KhqrPaymentRepository khqrPaymentRepository;
     private final KhqrService khqrService;
+    private final ShiftService shiftService;
+    private final Promotions promotions;
+    private final ActivityLog activity;
 
     @Override
     @Transactional
@@ -119,7 +129,7 @@ public class OrderServiceImpl implements OrderService {
         order.setCode(newCode());
         order.setCustomerName(request.name().trim());
         order.setPhone(phone);
-        order.setNote(SettingsServiceImpl.blankToNull(request.note()));
+        order.setNote(Texts.blankToNull(request.note()));
         OrderPayment payBy = request.payBy() == null ? OrderPayment.COUNTER : request.payBy();
         if (payBy == OrderPayment.KHQR && !khqrService.enabled()) {
             throw new BadRequestException("Paying by KHQR isn't available right now. Choose to pay at the counter.");
@@ -131,7 +141,7 @@ public class OrderServiceImpl implements OrderService {
         }
         wanted.forEach((productId, quantity) -> {
             Product product = products.get(productId);
-            if (product == null || product.getSalePrice() == null) {
+            if (product == null || product.getSalePrice() == null || !product.isActive()) {
                 throw new BadRequestException("One of the products is no longer for sale. Refresh the shop and try again.");
             }
             int stock = product.getAvailableUnit() == null ? 0 : product.getAvailableUnit();
@@ -143,7 +153,7 @@ public class OrderServiceImpl implements OrderService {
             OnlineOrderItem item = new OnlineOrderItem();
             item.setProduct(product);
             item.setQuantity(quantity);
-            item.setUnitPrice(product.getSalePrice());
+            item.setUnitPrice(promotions.priceToday(product));
             order.addItem(item);
         });
         order.setCustomer(customerRepository.findByPhone(phone).orElseGet(() -> {
@@ -222,7 +232,7 @@ public class OrderServiceImpl implements OrderService {
                     .formatted(order.getStatus().name().toLowerCase(), change.status().name().toLowerCase()));
         }
         if (change.status() == OrderStatus.CANCELLED) {
-            String reason = SettingsServiceImpl.blankToNull(change.reason());
+            String reason = Texts.blankToNull(change.reason());
             if (reason == null) {
                 throw new BadRequestException("Say why the order is cancelled; the customer will see it");
             }
@@ -241,6 +251,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("This order is already %s".formatted(order.getStatus().name().toLowerCase()));
         }
         SaleDTO sale = new SaleDTO();
+        sale.setFromOrder(true);
         if (order.getPaidAt() != null) {
             // Paid in advance by KHQR: hand it over at the price paid, nothing more to take.
             if (payment.discountAmount() != null || payment.discountPercent() != null) {
@@ -256,20 +267,49 @@ public class OrderServiceImpl implements OrderService {
             sale.setAmountPaidKhr(payment.amountPaidKhr());
             sale.setDiscountAmount(payment.discountAmount());
             sale.setDiscountPercent(payment.discountPercent());
+            sale.setDiscountApproval(payment.discountApproval());
+            sale.setOtherPayments(payment.otherPayments());
         }
         sale.setProductSold(order.getItems().stream().map(i -> {
             ProductSoldDTO line = new ProductSoldDTO();
             line.setProductId(i.getProduct().getId());
             line.setNumberOfUnit(i.getQuantity());
+            line.setSerials(payment.serials() == null ? null : payment.serials().get(i.getProduct().getId()));
             return line;
         }).toList());
         sale.setCustomerId(order.getCustomer() == null ? null : order.getCustomer().getId());
 
+        // The customer pays the prices they ordered at, whatever changed since.
+        sale.setFixedPrices(order.getItems().stream()
+                .collect(Collectors.toMap(i -> i.getProduct().getId(), OnlineOrderItem::getUnitPrice, (a, b) -> a)));
         SaleResponseDTO receipt = saleService.sell(sale, user);
         order.setSale(saleRepository.getReferenceById(receipt.getSaleId()));
         order.setStatus(OrderStatus.COMPLETED);
         orderRepository.save(order);
         return receipt;
+    }
+
+    @Override
+    @Transactional
+    public OrderDTO refund(Long orderId, OrderRefundRequestDTO request, AppUser user) {
+        OnlineOrder order = loadForUpdate(orderId);
+        if (order.getStatus() != OrderStatus.CANCELLED || order.getPaidAt() == null) {
+            throw new BadRequestException("Only a cancelled order that was paid can be refunded here");
+        }
+        if (order.getRefundedAt() != null) {
+            throw new BadRequestException("This order was already refunded");
+        }
+        if (request.method() == OrderRefundMethod.CASH) {
+            shiftService.moveCash(new CashMovementRequestDTO(CashMovementType.OUT, order.getPaidAmount(),
+                    "Refund of cancelled order " + order.getCode()), user);
+        }
+        order.setRefundedAt(LocalDateTime.now());
+        order.setRefundMethod(request.method());
+        order.setRefundNote(Texts.blankToNull(request.note()));
+        order.setRefundedBy(user);
+        activity.record("ORDER_REFUND", "Order %s: $%s".formatted(order.getCode(), order.getPaidAmount()));
+        orderRepository.saveAndFlush(order);
+        return get(orderId);
     }
 
     private OnlineOrder loadForUpdate(Long orderId) {
@@ -303,14 +343,16 @@ public class OrderServiceImpl implements OrderService {
         Product p = i.getProduct();
         return new OrderItemDTO(p.getId(), p.getName(), i.getQuantity(), i.getUnitPrice(),
                 Money.usd(i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity()))),
-                withStock ? (p.getAvailableUnit() == null ? 0 : p.getAvailableUnit()) : null, p.getImagePath());
+                withStock ? (p.getAvailableUnit() == null ? 0 : p.getAvailableUnit()) : null, p.getImagePath(),
+                p.isTracksSerial());
     }
 
     private static OrderDTO toDTO(OnlineOrder o, long units, BigDecimal subtotal, List<OrderItemDTO> items) {
         return new OrderDTO(o.getId(), o.getCode(), o.getStatus(), o.getCreatedAt(), o.getUpdatedAt(),
                 o.getCustomer() == null ? null : o.getCustomer().getId(), o.getCustomerName(), o.getPhone(), o.getNote(),
                 units, subtotal, items, o.getSale() == null ? null : o.getSale().getId(), o.getCancelReason(),
-                o.getPaidAt(), o.getPaidAmount(), payBy(o));
+                o.getPaidAt(), o.getPaidAmount(), payBy(o),
+                o.getRefundedAt(), o.getRefundMethod(), o.getRefundNote(), Texts.nameOf(o.getRefundedBy()));
     }
 
     private ShopOrderDTO toShopDTO(OnlineOrder o) {

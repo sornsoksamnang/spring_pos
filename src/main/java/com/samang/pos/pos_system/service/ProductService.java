@@ -25,9 +25,7 @@ public interface ProductService {
     /** Adds received stock and writes it in the stock history as done by user (may be null). */
     ProductImportHistory importProduct(ProductImportDTO productImportDTO, AppUser user);
 
-    default ProductImportHistory importProduct(ProductImportDTO productImportDTO) {
-        return importProduct(productImportDTO, null);
-    }
+    ProductImportHistory importProduct(ProductImportDTO productImportDTO);
 
     /** Exact match on barcode or SKU, for the scanner. */
     ProductListDTO findByBarcode(String barcode);
@@ -44,7 +42,15 @@ public interface ProductService {
     void setSalePrice(Long productId, BigDecimal price);
 
     /** Search by product, brand, model or color name; newest catalogue order is by name. */
-    Page<ProductListDTO> search(String query, boolean inStockOnly, Pageable pageable);
+    default Page<ProductListDTO> search(String query, boolean inStockOnly, Pageable pageable) {
+        return search(query, inStockOnly, false, pageable);
+    }
+
+    /** As search; withDiscontinued also lists products no longer sold. */
+    Page<ProductListDTO> search(String query, boolean inStockOnly, boolean withDiscontinued, Pageable pageable);
+
+    /** Discontinues a product, or puts it back on sale. */
+    ProductListDTO setActive(Long productId, boolean active);
 
     /** Like search, but only products with a price: what the public shop may show. */
     Page<ProductListDTO> searchForShop(String query, Pageable pageable);

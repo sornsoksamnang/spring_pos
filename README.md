@@ -39,7 +39,10 @@ Database changes are applied automatically at startup by Liquibase (`src/main/re
 | Search products, sell, see receipts | own sales only | all sales |
 | Open / close own shift, find and add customers | yes | yes |
 | Online orders: confirm, mark ready, cancel, ring up | yes | yes |
-| Refund or void a sale, close someone else's shift | | yes |
+| Hold and continue sales, find an IMEI, put cash in or out of own drawer | yes | yes |
+| Give a discount above the limit in Settings | with an admin's sign-in | yes |
+| Refund, exchange or void a sale, close someone else's shift | | yes |
+| Promotions, suppliers, purchase orders, expenses, stock counts, branches, activity log | | yes |
 | Add stock, correct stock, set prices and barcodes, create brands / models / colors / products | | yes |
 | Reports, CSV exports, stock history, store settings, staff accounts | | yes |
 
@@ -72,6 +75,27 @@ Database changes are applied automatically at startup by Liquibase (`src/main/re
 | POST / GET | `/shop/orders/{code}/khqr` | **public**: POST gives the order's KHQR (the same one again while it can be paid); GET polls it, 204 before one exists |
 | GET / POST / GET | `/payments/khqr`, `/payments/khqr`, `/payments/khqr/{id}` | staff: `{enabled}`; `{amount}` makes a KHQR for the register; poll it until `PAID`, then `POST /sales` with `paymentMethod: QR` and `khqrPaymentId` |
 | POST | `/orders/{id}/verify-payment` | staff: ask Bakong now whether the order's KHQR was paid (past the daily limit, once per 10s) → `{paid, message}` |
+
+### Added later
+
+| Method | Path | |
+|---|---|---|
+| POST | `/sales` | also takes, per product, `serials` (one IMEI per unit when the product tracks them) and `discountAmount`; and `otherPayments:[{method: CARD or QR, amount, khqrPaymentId}]` (split payment, `paymentMethod` pays the rest), `redeemPoints`, `clientId` (the same id twice returns the first sale), `offline` with `saleDate` up to 7 days back, `expectedTotal` (409 when it differs), `discountApproval:{username, password}` |
+| POST | `/sales/{id}/refund-quote`, `/sales/{id}/exchange` | admin: what a refund comes to; `{returned:{items, reason}, sale}` takes goods back and sells others in one step |
+| POST | `/sales/{id}/refunds` | `method` says how the money goes back; required for a split sale |
+| GET / POST / PUT | `/serials/{imei}`, `/products/{id}/serials`, `/products/{id}/tracking` | look a phone up; numbers in stock; admin: add numbers, `{tracksSerial, warrantyMonths}` |
+| PUT | `/products/{id}/active` | admin: discontinue (`{active:false}`) or put back on sale |
+| GET / POST | `/held-sales`, `/held-sales/{id}/resume`, `/held-sales/{id}/discard` | sales put aside, per branch |
+| POST / GET | `/shifts/current/cash`, `/shifts/{id}/cash` | `{type: IN or OUT, amount, reason}` |
+| GET / POST / PUT | `/branches`, `/branches/{id}`, `/branches/stock/{productId}`, `/branches/transfers`, `/branches/stock-count` | changes are admin. Staff sell from the stock of their own branch (`branchId` on `/users`); `availableUnit` is all branches together, `branchUnit` your own |
+| GET / POST / PUT | `/promotions`, `/suppliers`, `/purchase-orders`, `/purchase-orders/{id}/receive`, `/purchase-orders/{id}/cancel` | admin |
+| GET / POST / DELETE | `/expenses`, `/activity`, `/reports/staff` | admin: expenses (counted in `netProfit`), who did what, sales by cashier and branch |
+| POST | `/orders/{id}/refund` | admin: record that a cancelled, paid order's money was given back |
+
+Five wrong passwords for one username lock it for 5 minutes (kept in memory, so a restart clears it).
+
+Dates use the server's clock. If it doesn't run on Cambodian time, set `TZ=Asia/Phnom_Penh`, or "today" in reports
+will be off.
 
 ## KHQR payments (Bakong)
 

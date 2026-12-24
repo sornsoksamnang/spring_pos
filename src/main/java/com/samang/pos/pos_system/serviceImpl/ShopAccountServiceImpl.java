@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.serviceImpl;
 
+import com.samang.pos.pos_system.security.LoginThrottle;
 import com.samang.pos.pos_system.dto.shop.ShopAccountDTO;
 import com.samang.pos.pos_system.dto.shop.ShopLoginDTO;
 import com.samang.pos.pos_system.dto.shop.ShopRegisterDTO;
@@ -21,13 +22,16 @@ public class ShopAccountServiceImpl implements ShopAccountService {
     private final ShopAccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginThrottle throttle;
     // Checked when the phone has no account, so an unknown phone takes as long as a wrong password.
     private final String dummyHash;
 
-    public ShopAccountServiceImpl(ShopAccountRepository accountRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public ShopAccountServiceImpl(ShopAccountRepository accountRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                                  LoginThrottle throttle) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.throttle = throttle;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -55,11 +59,13 @@ public class ShopAccountServiceImpl implements ShopAccountService {
     @Transactional(readOnly = true)
     public ShopSessionDTO login(ShopLoginDTO request) {
         String phone = request.phone().replaceAll("[\\s-]", "");
+        throttle.attempt("shopper:" + phone);
         ShopAccount account = accountRepository.findByPhone(phone).orElse(null);
         boolean passwordOk = passwordEncoder.matches(request.password(), account != null ? account.getPasswordHash() : dummyHash);
         if (account == null || !passwordOk) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong phone number or password");
         }
+        throttle.succeeded("shopper:" + phone);
         return session(account);
     }
 

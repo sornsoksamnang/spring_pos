@@ -1,0 +1,209 @@
+databaseChangeLog:
+  - changeSet:
+      id: 027_full_store
+      author: sornsoksamnang404@gmail.com
+      changes:
+        # Branches, IMEI numbers, split payments, promotions, points, suppliers, held sales, expenses, activity log.
+        - createTable:
+            tableName: branches
+            columns:
+              - column: {name: branch_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: name, type: VARCHAR(100), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_branches_name}}
+              - column: {name: address, type: VARCHAR(255)}
+              - column: {name: phone, type: VARCHAR(40)}
+              - column: {name: is_main, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: active, type: BOOLEAN, constraints: {nullable: false}}
+        - insert:
+            tableName: branches
+            columns:
+              - column: {name: name, value: Main shop}
+              - column: {name: is_main, valueBoolean: true}
+              - column: {name: active, valueBoolean: true}
+        - createTable:
+            tableName: branch_stock
+            columns:
+              - column: {name: branch_stock_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_branch_stock_branch, references: branches(branch_id), nullable: false}}
+              - column: {name: product_id, type: BIGINT, constraints: {foreignKeyName: fk_branch_stock_product, references: products(product_id), nullable: false}}
+              - column: {name: units, type: INT, constraints: {nullable: false}}
+        - addUniqueConstraint: {tableName: branch_stock, columnNames: "branch_id, product_id", constraintName: uq_branch_stock}
+        - addColumn:
+            tableName: app_users
+            columns:
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_app_users_branch, references: branches(branch_id)}}
+        - addColumn:
+            tableName: shifts
+            columns:
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_shifts_branch, references: branches(branch_id)}}
+        - addColumn:
+            tableName: stock_movements
+            columns:
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_stock_movements_branch, references: branches(branch_id)}}
+        - addColumn:
+            tableName: product_import_histories
+            columns:
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_product_import_histories_branch, references: branches(branch_id)}}
+        - addColumn:
+            tableName: products
+            columns:
+              - column: {name: tracks_serial, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: warranty_months, type: INT}
+        - createTable:
+            tableName: serial_units
+            columns:
+              - column: {name: serial_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: product_id, type: BIGINT, constraints: {foreignKeyName: fk_serial_units_product, references: products(product_id), nullable: false}}
+              - column: {name: serial_number, type: VARCHAR(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_serial_units_number}}
+              - column: {name: status, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_serial_units_branch, references: branches(branch_id)}}
+              - column: {name: sale_id, type: BIGINT, constraints: {foreignKeyName: fk_serial_units_sale, references: sales(sale_id)}}
+              - column: {name: warranty_until, type: DATE}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createIndex:
+            tableName: serial_units
+            indexName: idx_serial_units_product_id_status
+            columns:
+              - column: {name: product_id}
+              - column: {name: status}
+        - createIndex:
+            tableName: serial_units
+            indexName: idx_serial_units_sale_id
+            columns:
+              - column: {name: sale_id}
+        - addColumn:
+            tableName: sales
+            columns:
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_sales_branch, references: branches(branch_id)}}
+              - column: {name: client_id, type: VARCHAR(64), constraints: {unique: true, uniqueConstraintName: uq_sales_client_id}}
+              - column: {name: points_earned, type: INT}
+              - column: {name: points_redeemed, type: INT}
+              - column: {name: points_discount, type: "NUMERIC(12,2)"}
+              - column: {name: exchange_of_sale_id, type: BIGINT, constraints: {foreignKeyName: fk_sales_exchange_of, references: sales(sale_id)}}
+        - addColumn:
+            tableName: sales_details
+            columns:
+              - column: {name: discount_amount, type: "NUMERIC(12,2)"}
+              - column: {name: promotion_amount, type: "NUMERIC(12,2)"}
+              - column: {name: promotion_name, type: VARCHAR(100)}
+              - column: {name: serials, type: VARCHAR(4000)}
+              - column: {name: warranty_until, type: DATE}
+        - createTable:
+            tableName: sale_payments
+            columns:
+              - column: {name: sale_payment_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: sale_id, type: BIGINT, constraints: {foreignKeyName: fk_sale_payments_sale, references: sales(sale_id), nullable: false}}
+              - column: {name: method, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: amount, type: "NUMERIC(12,2)", constraints: {nullable: false}}
+        - createIndex:
+            tableName: sale_payments
+            indexName: idx_sale_payments_sale_id
+            columns:
+              - column: {name: sale_id}
+        - addColumn:
+            tableName: refunds
+            columns:
+              - column: {name: method, type: VARCHAR(20)}
+              - column: {name: cash_amount, type: "NUMERIC(12,2)"}
+              - column: {name: points_taken, type: INT}
+              - column: {name: points_returned, type: INT}
+        - addColumn:
+            tableName: refund_details
+            columns:
+              - column: {name: serials, type: VARCHAR(4000)}
+        - addColumn:
+            tableName: customers
+            columns:
+              - column: {name: points, type: INT, defaultValueNumeric: 0, constraints: {nullable: false}}
+        - addColumn:
+            tableName: store_settings
+            columns:
+              - column: {name: points_per_dollar, type: "NUMERIC(8,2)", defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: point_value, type: "NUMERIC(8,4)", defaultValueNumeric: 0.01, constraints: {nullable: false}}
+        - createTable:
+            tableName: promotions
+            columns:
+              - column: {name: promotion_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: name, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: percent, type: "NUMERIC(5,2)", constraints: {nullable: false}}
+              - column: {name: brand_id, type: BIGINT, constraints: {foreignKeyName: fk_promotions_brand, references: brands(brand_id)}}
+              - column: {name: product_id, type: BIGINT, constraints: {foreignKeyName: fk_promotions_product, references: products(product_id)}}
+              - column: {name: starts_on, type: DATE, constraints: {nullable: false}}
+              - column: {name: ends_on, type: DATE, constraints: {nullable: false}}
+              - column: {name: active, type: BOOLEAN, constraints: {nullable: false}}
+        - createTable:
+            tableName: suppliers
+            columns:
+              - column: {name: supplier_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: name, type: VARCHAR(120), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_suppliers_name}}
+              - column: {name: phone, type: VARCHAR(40)}
+              - column: {name: note, type: VARCHAR(255)}
+              - column: {name: active, type: BOOLEAN, constraints: {nullable: false}}
+        - createTable:
+            tableName: purchase_orders
+            columns:
+              - column: {name: purchase_order_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: supplier_id, type: BIGINT, constraints: {foreignKeyName: fk_purchase_orders_supplier, references: suppliers(supplier_id), nullable: false}}
+              - column: {name: status, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: note, type: VARCHAR(255)}
+              - column: {name: created_by, type: BIGINT, constraints: {foreignKeyName: fk_purchase_orders_user, references: app_users(user_id)}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createTable:
+            tableName: purchase_order_items
+            columns:
+              - column: {name: purchase_order_item_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: purchase_order_id, type: BIGINT, constraints: {foreignKeyName: fk_purchase_items_order, references: purchase_orders(purchase_order_id), nullable: false}}
+              - column: {name: product_id, type: BIGINT, constraints: {foreignKeyName: fk_purchase_items_product, references: products(product_id), nullable: false}}
+              - column: {name: quantity, type: INT, constraints: {nullable: false}}
+              - column: {name: received, type: INT, constraints: {nullable: false}}
+              - column: {name: unit_cost, type: "NUMERIC(12,2)", constraints: {nullable: false}}
+        - createIndex:
+            tableName: purchase_order_items
+            indexName: idx_purchase_order_items_purchase_order_id
+            columns:
+              - column: {name: purchase_order_id}
+        - addColumn:
+            tableName: product_import_histories
+            columns:
+              - column: {name: supplier_id, type: BIGINT, constraints: {foreignKeyName: fk_imports_supplier, references: suppliers(supplier_id)}}
+              - column: {name: purchase_order_id, type: BIGINT, constraints: {foreignKeyName: fk_imports_purchase_order, references: purchase_orders(purchase_order_id)}}
+        - createTable:
+            tableName: held_sales
+            columns:
+              - column: {name: held_sale_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: label, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: cart, type: VARCHAR(20000), constraints: {nullable: false}}
+              - column: {name: item_count, type: INT, constraints: {nullable: false}}
+              - column: {name: total, type: "NUMERIC(12,2)", constraints: {nullable: false}}
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_held_sales_branch, references: branches(branch_id)}}
+              - column: {name: user_id, type: BIGINT, constraints: {foreignKeyName: fk_held_sales_user, references: app_users(user_id)}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createTable:
+            tableName: expenses
+            columns:
+              - column: {name: expense_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: spent_on, type: DATE, constraints: {nullable: false}}
+              - column: {name: category, type: VARCHAR(60), constraints: {nullable: false}}
+              - column: {name: amount, type: "NUMERIC(12,2)", constraints: {nullable: false}}
+              - column: {name: note, type: VARCHAR(255)}
+              - column: {name: from_drawer, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: branch_id, type: BIGINT, constraints: {foreignKeyName: fk_expenses_branch, references: branches(branch_id)}}
+              - column: {name: user_id, type: BIGINT, constraints: {foreignKeyName: fk_expenses_user, references: app_users(user_id)}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createIndex:
+            tableName: expenses
+            indexName: idx_expenses_spent_on
+            columns:
+              - column: {name: spent_on}
+        - createTable:
+            tableName: activity_log
+            columns:
+              - column: {name: activity_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: username, type: VARCHAR(50)}
+              - column: {name: action, type: VARCHAR(40), constraints: {nullable: false}}
+              - column: {name: detail, type: VARCHAR(500)}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createIndex:
+            tableName: activity_log
+            indexName: idx_activity_log_created_at
+            columns:
+              - column: {name: created_at}

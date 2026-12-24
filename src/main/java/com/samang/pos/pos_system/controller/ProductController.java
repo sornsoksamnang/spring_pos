@@ -1,5 +1,7 @@
 package com.samang.pos.pos_system.controller;
 
+import com.samang.pos.pos_system.serviceImpl.ProductViews;
+import com.samang.pos.pos_system.dto.ProductActiveDTO;
 import com.samang.pos.pos_system.dto.*;
 import com.samang.pos.pos_system.entity.Brand;
 import com.samang.pos.pos_system.entity.Model;
@@ -39,6 +41,7 @@ public class ProductController {
     private final ProductService productService;
     private final CurrentUser currentUser;
     private final ProductImageService productImageService;
+    private final ProductViews views;
 
 
     /** Catalogue search for the till. */
@@ -50,21 +53,28 @@ public class ProductController {
     public ResponseEntity<PageDTO> search(
             @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "inStock", defaultValue = "false") boolean inStock,
+            @RequestParam(name = "discontinued", defaultValue = "false") boolean discontinued,
             @Parameter(hidden = true) @RequestParam(name = Pagination.PAGE_NUMBER, defaultValue = "1") int page,
             @Parameter(hidden = true) @RequestParam(name = Pagination.PAGE_LIMIT, defaultValue = "24") int limit) {
         return ResponseEntity.ok(new PageDTO(
-                productService.search(q, inStock, Pagination.getPageable(page, Math.min(limit, 100)))));
+                views.forStaff(productService.search(q, inStock, discontinued, Pagination.getPageable(page, Math.min(limit, 100))), currentUser.get())));
     }
 
     /** For the scanner: the product with exactly this barcode or SKU, or 404. */
     @GetMapping("barcode/{barcode}")
     public ResponseEntity<ProductListDTO> findByBarcode(@PathVariable("barcode") String barcode) {
-        return ResponseEntity.ok(productService.findByBarcode(barcode));
+        return ResponseEntity.ok(views.forStaff(productService.findByBarcode(barcode), currentUser.get()));
     }
 
     @PutMapping("{productId}/barcode")
     public ResponseEntity<ProductListDTO> setBarcode(@PathVariable("productId") Long productId, @Valid @RequestBody BarcodeDTO dto) {
         return ResponseEntity.ok(productService.setBarcode(productId, dto.barcode()));
+    }
+
+    /** Admin only: discontinue a product, or put it back on sale. */
+    @PutMapping("{productId}/active")
+    public ResponseEntity<ProductListDTO> setActive(@PathVariable("productId") Long productId, @Valid @RequestBody ProductActiveDTO dto) {
+        return ResponseEntity.ok(productService.setActive(productId, dto.active()));
     }
 
     /** Correct stock by hand, e.g. -1 for a damaged unit. */
@@ -85,7 +95,7 @@ public class ProductController {
 
     @GetMapping("{productId}")
     public ResponseEntity<ProductListDTO> getById(@PathVariable("productId") Long productId) {
-        return ResponseEntity.ok(ProductListDTO.from(productService.getById(productId)));
+        return ResponseEntity.ok(views.forStaff(ProductListDTO.from(productService.getById(productId)), currentUser.get()));
     }
 
     /** Creates a product in one step; see {@link NewProductDTO} for what can be given. */

@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.service;
 
+import com.samang.pos.pos_system.entity.OrderPayment;
 import com.jayway.jsonpath.JsonPath;
 import com.samang.pos.pos_system.dto.KhqrDTO;
 import com.samang.pos.pos_system.dto.ProductSoldDTO;
@@ -215,11 +216,11 @@ public class KhqrIntegrationTest {
         Product p = product("10.00");
         String phone = "0" + (10_000_000 + System.nanoTime() % 89_999_999);
         ShopOrderDTO placed = orderService.place(new ShopOrderRequestDTO("Dara", phone, null,
-                List.of(new ShopOrderRequestDTO.Line(p.getId(), 1)), com.samang.pos.pos_system.entity.OrderPayment.KHQR));
+                List.of(new ShopOrderRequestDTO.Line(p.getId(), 1)), OrderPayment.KHQR));
 
-        assertThat(placed.payBy()).isEqualTo(com.samang.pos.pos_system.entity.OrderPayment.KHQR);
-        assertThat(orderService.get(orderId(placed.code())).payBy()).isEqualTo(com.samang.pos.pos_system.entity.OrderPayment.KHQR);
-        assertThat(order(p, 1).payBy()).isEqualTo(com.samang.pos.pos_system.entity.OrderPayment.COUNTER);
+        assertThat(placed.payBy()).isEqualTo(OrderPayment.KHQR);
+        assertThat(orderService.get(orderId(placed.code())).payBy()).isEqualTo(OrderPayment.KHQR);
+        assertThat(order(p, 1).payBy()).isEqualTo(OrderPayment.COUNTER);
     }
 
     @Test

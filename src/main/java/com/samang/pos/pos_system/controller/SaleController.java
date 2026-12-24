@@ -1,5 +1,12 @@
 package com.samang.pos.pos_system.controller;
 
+import java.util.Map;
+import java.util.List;
+import java.math.BigDecimal;
+import org.springframework.dao.DataIntegrityViolationException;
+import com.samang.pos.pos_system.entity.AppUser;
+import com.samang.pos.pos_system.dto.ProductSoldDTO;
+import com.samang.pos.pos_system.dto.ExchangeRequestDTO;
 import com.samang.pos.pos_system.dto.PageDTO;
 import com.samang.pos.pos_system.dto.ReasonDTO;
 import com.samang.pos.pos_system.dto.RefundRequestDTO;
@@ -31,7 +38,16 @@ public class SaleController {
 
     @PostMapping
     public ResponseEntity<SaleResponseDTO> sell(@Valid @RequestBody SaleDTO saleDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(saleService.sell(saleDTO, currentUser.get()));
+        AppUser user = currentUser.get();
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(saleService.sell(saleDTO, user));
+        } catch (DataIntegrityViolationException e) {
+            if (saleDTO.getClientId() == null) {
+                throw e;
+            }
+            // The same sale was sent twice at once and the other one won: this now returns it.
+            return ResponseEntity.ok(saleService.sell(saleDTO, user));
+        }
     }
 
     /** Sales history, newest first. Dates are yyyy-MM-dd, both included, default today. */
@@ -55,6 +71,18 @@ public class SaleController {
     @PostMapping("{saleId}/refunds")
     public ResponseEntity<SaleResponseDTO> refund(@PathVariable("saleId") Long saleId, @Valid @RequestBody RefundRequestDTO request) {
         return ResponseEntity.ok(refundService.refund(saleId, request, currentUser.get()));
+    }
+
+    /** Admin only: what giving these units back would come to. Changes nothing. */
+    @PostMapping("{saleId}/refund-quote")
+    public ResponseEntity<Map<String, BigDecimal>> quote(@PathVariable("saleId") Long saleId, @RequestBody List<@Valid ProductSoldDTO> items) {
+        return ResponseEntity.ok(Map.of("amount", refundService.quote(saleId, items, currentUser.get())));
+    }
+
+    /** Admin only: take goods back and sell others against their value. Returns the new receipt. */
+    @PostMapping("{saleId}/exchange")
+    public ResponseEntity<SaleResponseDTO> exchange(@PathVariable("saleId") Long saleId, @Valid @RequestBody ExchangeRequestDTO request) {
+        return ResponseEntity.ok(refundService.exchange(saleId, request, currentUser.get()));
     }
 
     /** Admin only: cancel a sale that was a mistake. */

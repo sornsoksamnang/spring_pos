@@ -35,3 +35,9 @@ databaseChangeLog:
   - include:
       file: 013_khqr_payments.yml
       relativeToChangelogFile: true
+  - include:
+      file: 014_controls_and_drawer_cash.yml
+      relativeToChangelogFile: true
+  - include:
+      file: 015_full_store.yml
+      relativeToChangelogFile: true

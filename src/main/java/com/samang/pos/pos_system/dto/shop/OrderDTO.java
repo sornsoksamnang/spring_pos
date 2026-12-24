@@ -1,5 +1,6 @@
 package com.samang.pos.pos_system.dto.shop;
 
+import com.samang.pos.pos_system.entity.OrderRefundMethod;
 import com.samang.pos.pos_system.entity.OrderPayment;
 import com.samang.pos.pos_system.entity.OrderStatus;
 
@@ -11,5 +12,6 @@ import java.util.List;
 public record OrderDTO(Long id, String code, OrderStatus status, LocalDateTime createdAt, LocalDateTime updatedAt,
                        Long customerId, String customerName, String phone, String note, long units,
                        BigDecimal subtotal, List<OrderItemDTO> items, Long saleId, String cancelReason,
-                       LocalDateTime paidAt, BigDecimal paidAmount, OrderPayment payBy) {
+                       LocalDateTime paidAt, BigDecimal paidAmount, OrderPayment payBy,
+                       LocalDateTime refundedAt, OrderRefundMethod refundMethod, String refundNote, String refundedBy) {
 }

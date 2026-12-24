@@ -36,6 +36,9 @@ public class RefundDetail {
     @Column(name = "unit", nullable = false)
     private Integer unit;
 
+    @Column(name = "serials", length = 4000)
+    private String serials;
+
     @Column(name = "amount", nullable = false)
     private BigDecimal amount;
 }

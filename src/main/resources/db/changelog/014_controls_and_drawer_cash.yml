@@ -1,0 +1,43 @@
+databaseChangeLog:
+  - changeSet:
+      id: 026_controls_and_drawer_cash
+      author: sornsoksamnang404@gmail.com
+      changes:
+        # The biggest discount a cashier may give alone; above it an admin approves.
+        - addColumn:
+            tableName: store_settings
+            columns:
+              - column: {name: max_cashier_discount, type: "NUMERIC(5,2)", defaultValueNumeric: 20, constraints: {nullable: false}}
+        - addColumn:
+            tableName: sales
+            columns:
+              - column: {name: discount_approved_by, type: BIGINT, constraints: {foreignKeyName: fk_sales_discount_approver, references: app_users(user_id)}}
+        # Discontinued products keep their history but can't be sold or seen in the shop.
+        - addColumn:
+            tableName: products
+            columns:
+              - column: {name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: {nullable: false}}
+        # Money put in or taken out of an open drawer that isn't a sale or a refund.
+        - createTable:
+            tableName: cash_movements
+            columns:
+              - column: {name: cash_movement_id, type: BIGINT, autoIncrement: true, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: shift_id, type: BIGINT, constraints: {nullable: false, foreignKeyName: fk_cash_movements_shift, references: shifts(shift_id)}}
+              - column: {name: user_id, type: BIGINT, constraints: {foreignKeyName: fk_cash_movements_user, references: app_users(user_id)}}
+              - column: {name: movement_type, type: VARCHAR(10), constraints: {nullable: false}}
+              - column: {name: amount, type: "NUMERIC(12,2)", constraints: {nullable: false}}
+              - column: {name: reason, type: VARCHAR(255), constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP, constraints: {nullable: false}}
+        - createIndex:
+            tableName: cash_movements
+            indexName: idx_cash_movements_shift
+            columns:
+              - column: {name: shift_id}
+        # Money given back for a paid online order that was cancelled.
+        - addColumn:
+            tableName: online_orders
+            columns:
+              - column: {name: refunded_at, type: TIMESTAMP}
+              - column: {name: refund_method, type: VARCHAR(20)}
+              - column: {name: refund_note, type: VARCHAR(255)}
+              - column: {name: refunded_by, type: BIGINT, constraints: {foreignKeyName: fk_online_orders_refunded_by, references: app_users(user_id)}}

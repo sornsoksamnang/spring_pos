@@ -22,4 +22,7 @@ public class CreateUserDTO {
 
     @NotNull(message = "Role can not be null")
     private Role role;
+
+    /** The branch they work in. */
+    private Long branchId;
 }
